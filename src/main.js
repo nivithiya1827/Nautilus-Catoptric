@@ -16,6 +16,7 @@
   const btnLvl3 = document.getElementById('btn-lvl-3');
   const btnLvl4 = document.getElementById('btn-lvl-4');
   const btnLvl5 = document.getElementById('btn-lvl-5');
+  const btnLvl6 = document.getElementById('btn-lvl-6');
   const hudBounces = document.getElementById('hud-bounces');
   const hudCharge = document.getElementById('hud-charge');
   const hudChargeBar = document.getElementById('hud-charge-bar');
@@ -105,7 +106,10 @@
 
   function rechargeBattery(amount) {
     const bat = state.battery;
-    let add = amount;
+    const maxTotal = bat.maxTotal || 200;
+    const room = Math.max(0, maxTotal - totalBattery());
+    let add = Math.min(amount, room);
+    if (add <= 0) return;
     if (bat.cellB < 100) {
       const putB = Math.min(100 - bat.cellB, add);
       bat.cellB += putB;
@@ -719,6 +723,7 @@
     const l3Unlocked = state.maxUnlockedLevel >= 3;
     const l4Unlocked = state.maxUnlockedLevel >= 4;
     const l5Unlocked = state.maxUnlockedLevel >= 5;
+    const l6Unlocked = state.maxUnlockedLevel >= 6;
     if (btnLvl1) {
       btnLvl1.classList.toggle('active', state.levelId === 1);
     }
@@ -757,6 +762,15 @@
       btnLvl5.title = l5Unlocked
         ? 'Level 5: The Abyssal Labyrinth (5 Reflectors, 3 Receivers)'
         : 'Complete Level 4 to unlock Level 5';
+    }
+    if (btnLvl6) {
+      btnLvl6.classList.toggle('active', state.levelId === 6);
+      btnLvl6.classList.toggle('locked', !l6Unlocked);
+      btnLvl6.setAttribute('aria-disabled', l6Unlocked ? 'false' : 'true');
+      btnLvl6.textContent = l6Unlocked ? 'L6' : '\uD83D\uDD12 L6';
+      btnLvl6.title = l6Unlocked
+        ? 'Level 6: The Catoptric Gauntlet (Zero Crushing-Zone Breaches)'
+        : 'Complete Level 5 to unlock Level 6';
     }
   }
 
@@ -840,6 +854,18 @@
     });
   }
 
+  if (btnLvl6) {
+    btnLvl6.addEventListener('click', function () {
+      if (state.maxUnlockedLevel >= 6) {
+        switchLevel(6);
+      } else {
+        btnLvl6.classList.remove('shake');
+        void btnLvl6.offsetWidth;
+        btnLvl6.classList.add('shake');
+      }
+    });
+  }
+
   btnReset.addEventListener('click', function () {
     countUpShown = false;
     N.resetSceneEntities(state);
@@ -856,7 +882,7 @@
 
   if (btnNextLevel) {
     btnNextLevel.addEventListener('click', function () {
-      if (state.levelId < 5) {
+      if (state.levelId < 6) {
         switchLevel(state.levelId + 1);
       } else {
         switchLevel(1);
@@ -915,10 +941,19 @@
       state.autoAlignActive = false;
     }
 
+    const ww = state.worldW || 1280;
+    const wh = state.worldH || 720;
+    const rig = state.rig;
+    const activeRefl =
+      state.selectedId !== 'rig'
+        ? state.reflectors.find(function (r) { return r.id === state.selectedId; })
+        : null;
+
     // High-speed movement boost (Hold F) powered by the dual-battery reserve
     const bat = state.battery;
     const levelDef = N.LEVELS[state.levelId] || N.LEVELS[1];
     const strategicBat = Boolean(levelDef.strategicBattery);
+    const maxBatTotal = bat.maxTotal || 200;
     bat.dashCooldown = Math.max(0, bat.dashCooldown - dt);
     bat.dashTimer = Math.max(0, bat.dashTimer - dt);
     bat.shieldGrace = Math.max(0, bat.shieldGrace - dt);
@@ -944,27 +979,24 @@
       bat.recharging = false;
     } else {
       bat.rechargeDelay = Math.max(0, bat.rechargeDelay - dt);
-      if (bat.rechargeDelay <= 0 && totalBattery() < 200) {
+      if (bat.rechargeDelay <= 0 && totalBattery() < maxBatTotal) {
         // Faster solar trickle recharge when sunlight is actively hitting mirrors or receivers!
         const solarActive = Boolean(state.beam && (state.beam.reflectorsHit.size > 0 || state.beam.hitsReceiver));
-        const baseRate = strategicBat ? 5.0 : 7.5;
+        const baseRate = levelDef.requireSolarForRecharge ? 0 : (strategicBat ? 5.0 : 7.5);
         const solarRate = strategicBat ? 14.0 : 16.0;
-        rechargeBattery((solarActive ? solarRate : baseRate) * dt);
-        bat.recharging = true;
+        const rate = solarActive ? solarRate : baseRate;
+        if (rate > 0) {
+          rechargeBattery(rate * dt);
+          bat.recharging = true;
+        } else {
+          bat.recharging = false;
+        }
       } else {
         bat.recharging = false;
       }
     }
 
-    const ww = state.worldW || 1280;
-    const wh = state.worldH || 720;
-
-    const activeRefl =
-      state.selectedId !== 'rig'
-        ? state.reflectors.find(function (r) { return r.id === state.selectedId; })
-        : null;
-
-    // Subtle abyssal cross-current on harder levels (Level 4: The Hadal Trinity)
+    // Subtle abyssal cross-current on harder levels (Levels 4–6)
     const driftCurrent = levelDef.driftCurrent || 0;
     if (driftCurrent > 0 && !state.puzzle.solved) {
       const surge = Math.sin(state.time * 0.65) * driftCurrent;
@@ -972,7 +1004,6 @@
     }
 
     // 1. Player-controlled Catoptric Rig physics (buoyant inertia & drag)
-    const rig = state.rig;
     const rigMoveX = activeRefl ? 0 : moveX;
     const rigMoveY = activeRefl ? 0 : moveY;
 
@@ -1331,7 +1362,7 @@
       );
     }
 
-    if (validPuzzleHit && hasEnoughBattery && avgCharge >= 0.995 && !pz.solved) {
+    if (validPuzzleHit && hasEnoughBattery && !pz.zoneBreached && avgCharge >= 0.995 && !pz.solved) {
       for (let i = 0; i < receivers.length; i++) {
         receivers[i].charge = 1;
         receivers[i].completed = true;
@@ -1378,6 +1409,7 @@
       if (state.levelId === 3) grantAch('twin_master');
       if (state.levelId === 4) grantAch('hadal_trinity');
       if (state.levelId === 5) grantAch('labyrinth_legend');
+      if (state.levelId === 6 && !pz.zoneBreached) grantAch('gauntlet_sovereign');
       if (reservePct >= 75) grantAch('energy_saver');
       if (pz.solveTime <= def.parTime) grantAch('speed_diver');
       pz.newlyEarnedAchievements = newlyEarned;
@@ -1405,6 +1437,11 @@
         state.maxUnlockedLevel = 5;
         pz.justUnlockedLevel5 = true;
         N.saveMaxUnlockedLevel(5);
+        syncLevelChrome();
+      } else if (state.levelId === 5 && state.maxUnlockedLevel < 6) {
+        state.maxUnlockedLevel = 6;
+        pz.justUnlockedLevel6 = true;
+        N.saveMaxUnlockedLevel(6);
         syncLevelChrome();
       }
 
@@ -1601,6 +1638,9 @@
     }
 
     if (inCrushingZone) {
+      if (levelDef.noHazardEntry && !pz.solved) {
+        pz.zoneBreached = true;
+      }
       const totalDrain = Math.min(46, 18 + threatenedCount * 10);
       consumeBattery(totalDrain * dt);
     }
@@ -1718,7 +1758,7 @@
       const hitS1 = Boolean(beam.receiverHits && beam.receiverHits.S1);
       const hitS2 = Boolean(beam.receiverHits && beam.receiverHits.S2);
       const hitS3 = Boolean(beam.receiverHits && beam.receiverHits.S3);
-      if (state.levelId === 5) {
+      if (state.levelId >= 5) {
         beamChainEl.innerHTML =
           '<span class="chain-node lit">RIG</span>' +
           '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
@@ -1782,12 +1822,17 @@
     const hasR2 = Boolean(beam && beam.reflectorsHit.has('R2'));
     const hasR3 = Boolean(beam && beam.reflectorsHit.has('R3'));
     const pz = state.puzzle;
-    if (state.levelId === 5) {
+    if (state.levelId >= 5) {
       const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
       const hitS2 = Boolean(beam && beam.receiverHits && beam.receiverHits.S2);
       const hitS3 = Boolean(beam && beam.receiverHits && beam.receiverHits.S3);
       if (objR1) objR1.classList.toggle('done', (beam && beam.reflectorsHit.size >= 5) || pz.solved);
-      if (objR2) objR2.classList.toggle('done', (hitS1 && hitS2 && hitS3) || pz.solved);
+      if (objR2) {
+        objR2.classList.toggle(
+          'done',
+          state.levelId === 6 ? (!pz.zoneBreached && hitS1 && hitS2 && hitS3) || pz.solved : (hitS1 && hitS2 && hitS3) || pz.solved
+        );
+      }
       if (objRec) objRec.classList.toggle('done', pz.solved);
     } else if (state.levelId === 4) {
       const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
@@ -1824,16 +1869,18 @@
         if (pcTitle) pcTitle.textContent = def.title + ' Energized';
         if (pcSubtitle) {
           pcSubtitle.textContent =
-            state.levelId === 5
-              ? 'All 5 reflectors and 3 abyssal receivers conquered!'
-              : state.levelId === 4
-                ? 'All 3 interconnected reflectors and all 3 solar receivers ignited!'
-                : state.levelId === 3
-                  ? 'All 3 reflectors and both solar receivers restored across the trench!'
-                  : 'Sunlight locked through all reflectors into the Solar Receiver.';
+            state.levelId === 6
+              ? 'Gauntlet cleared! All 3 receivers lit with zero crushing-zone breaches!'
+              : state.levelId === 5
+                ? 'All 5 reflectors and 3 abyssal receivers conquered!'
+                : state.levelId === 4
+                  ? 'All 3 interconnected reflectors and all 3 solar receivers ignited!'
+                  : state.levelId === 3
+                    ? 'All 3 reflectors and both solar receivers restored across the trench!'
+                    : 'Sunlight locked through all reflectors into the Solar Receiver.';
         }
         if (pcUnlock) {
-          pcUnlock.classList.toggle('visible', state.levelId < 5);
+          pcUnlock.classList.toggle('visible', state.levelId < 6);
           if (pcUnlockText) {
             if (state.levelId === 1) {
               pcUnlockText.textContent = pz.justUnlockedLevel2
@@ -1851,11 +1898,15 @@
               pcUnlockText.textContent = pz.justUnlockedLevel5
                 ? 'LEVEL 5 UNLOCKED: THE ABYSSAL LABYRINTH'
                 : 'LEVEL 5 AVAILABLE: THE ABYSSAL LABYRINTH';
+            } else if (state.levelId === 5) {
+              pcUnlockText.textContent = pz.justUnlockedLevel6
+                ? 'LEVEL 6 UNLOCKED: THE CATOPTRIC GAUNTLET'
+                : 'LEVEL 6 AVAILABLE: THE CATOPTRIC GAUNTLET';
             }
           }
         }
         if (btnNextLevel) {
-          btnNextLevel.textContent = state.levelId < 5 ? 'Next Level \u2192' : 'Play Level 1';
+          btnNextLevel.textContent = state.levelId < 6 ? 'Next Level \u2192' : 'Play Level 1';
         }
         if (pcReserve) {
           pcReserve.textContent = (pz.solvedReservePct !== undefined ? pz.solvedReservePct : Math.round((totalBattery() / 200) * 100)) + '%';
@@ -1891,6 +1942,12 @@
         }
       }
       if (celebrationVignette) celebrationVignette.classList.add('visible');
+    } else if (pz.zoneBreached && !pz.solved) {
+      statusBanner.classList.add('visible', 'danger');
+      statusText.textContent = 'CRUSHING ZONE BREACHED — PRESS R TO RETRY CLEAN RUN';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else if (state.depthHazardActive) {
       statusBanner.classList.add('visible', 'danger');
       statusText.textContent =

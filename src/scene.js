@@ -32,8 +32,8 @@
       { x: 1152, y: 95 }
     ];
 
-    if (levelId === 5) {
-      // Level 5: "The Abyssal Labyrinth" — Deeper 1760×980 trench with narrow basalt
+    if (levelId === 5 || levelId === 6) {
+      // Level 5 & Level 6: Deeper 1760×980 trench with narrow basalt
       // corridors, dividing rock spires, 5 reflectors, and 3 separated Solar Receivers!
       const lWall = [
         { x: -200, y: -160 },
@@ -498,6 +498,30 @@
         'Power all 3 separated receivers',
         'Lock &ge; <strong>30%</strong> battery reserve'
       ]
+    },
+    6: {
+      id: 6,
+      title: 'The Catoptric Gauntlet',
+      eyebrow: 'LEVEL 6 · 9,600 M',
+      difficulty: 'GAUNTLET',
+      minBatteryPct: 25,
+      batteryCap: 150, // Capped dual-battery reserve (Cell A max 50%, Cell B max 100%)
+      requireSolarForRecharge: true,
+      noHazardEntry: true, // Must activate all 3 receivers WITHOUT entering a crushing zone
+      worldW: 1760,
+      worldH: 980,
+      baseScore: 6000,
+      parTime: 72,
+      energyTarget: 4200,
+      requiredReflectors: 5,
+      minFlux: 0.22,
+      strategicBattery: true,
+      driftCurrent: 34,
+      objectives: [
+        'Power all 3 receivers (<strong>R1&ndash;R5</strong>)',
+        '<strong>ZERO</strong> crushing zone breaches',
+        'Stay inside <strong>75%</strong> battery cap (&ge;25%)'
+      ]
     }
   };
 
@@ -507,6 +531,7 @@
     { id: 'twin_master', icon: '\u2600', title: 'Twin Basins Master', desc: 'Energize both receivers in Level 3' },
     { id: 'hadal_trinity', icon: '\u2726', title: 'Hadal Trinity', desc: 'Activate all 3 Solar Receivers in Level 4' },
     { id: 'labyrinth_legend', icon: '\uD83D\uDC51', title: 'Labyrinth Legend', desc: 'Conquer Level 5 with 5 reflectors & 3 receivers' },
+    { id: 'gauntlet_sovereign', icon: '\uD83D\uDEE1', title: 'Gauntlet Sovereign', desc: 'Clear Level 6 with zero crushing-zone breaches' },
     { id: 'energy_saver', icon: '\u26A1', title: 'Energy Saver', desc: 'Finish any level with \u2265 75% battery reserve' },
     { id: 'speed_diver', icon: '\u23F1', title: 'Speed Diver', desc: 'Finish any level under par time' }
   ];
@@ -528,8 +553,8 @@
   }
 
   function createDefaultEntities(levelId) {
-    if (levelId === 5) {
-      // Level 5: "The Abyssal Labyrinth" — 5 Reflectors + 3 Separated Solar Receivers!
+    if (levelId === 5 || levelId === 6) {
+      // Level 5 & 6: "The Abyssal Labyrinth" / "The Catoptric Gauntlet"
       // Rig -> R1 -> R2 SPLIT -> (R3 -> S1) AND (R4 SPLIT -> (S2) AND (R5 -> S3))
       const rigPos = { x: 175, y: 690 };
       const r1Pos = { x: 375, y: 260 };
@@ -970,6 +995,15 @@
   }
 
   function createDepthZones(levelId) {
+    if (levelId === 6) {
+      // Combined Strategy Puzzle: 3 vertical fronts + 1 horizontal surge, tight warning windows
+      return [
+        { id: 'DZ1', axis: 'x', x: 560, basePos: 560, sweepAmp: 128, sweepSpeed: 0.46, width: 136, phase: 0.0, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE I' },
+        { id: 'DZ2', axis: 'x', x: 965, basePos: 965, sweepAmp: 140, sweepSpeed: 0.50, width: 138, phase: 3.6, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE II' },
+        { id: 'DZ3', axis: 'x', x: 1355, basePos: 1355, sweepAmp: 128, sweepSpeed: 0.54, width: 136, phase: 7.2, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE III' },
+        { id: 'DZ4', axis: 'y', y: 470, basePos: 470, sweepAmp: 65, sweepSpeed: 0.36, width: 96, phase: 1.8, cycleDur: 12.6, warnStart: 4.2, activeStart: 6.8, recedeStart: 10.8, drainRate: 32, state: 'clear', intensity: 0, countdown: 0, label: 'CRUSHING SURGE' }
+      ];
+    }
     if (levelId === 5) {
       return [
         { id: 'DZ1', axis: 'x', x: 560, basePos: 560, sweepAmp: 120, sweepSpeed: 0.42, width: 132, phase: 0.0, cycleDur: 11.8, warnStart: 3.8, activeStart: 6.4, recedeStart: 10.2, drainRate: 30, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE I' },
@@ -1148,6 +1182,14 @@
   }
 
   function createMovingObstacles(levelId) {
+    if (levelId === 6) {
+      return [
+        { id: 'OB1', label: 'SHUTTER A', x: 546, y: 315, baseX: 546, baseY: 315, w: 26, h: 90, ampX: 0, ampY: 118, speed: 0.66, phase: 0.0, blocking: false },
+        { id: 'OB2', label: 'SHUTTER B', x: 948, y: 315, baseX: 948, baseY: 315, w: 26, h: 90, ampX: 0, ampY: 118, speed: 0.72, phase: 2.1, blocking: false },
+        { id: 'OB3', label: 'SHUTTER C', x: 1325, y: 310, baseX: 1325, baseY: 310, w: 26, h: 88, ampX: 0, ampY: 110, speed: 0.76, phase: 4.2, blocking: false },
+        { id: 'OB4', label: 'SWEEP BAFFLE', x: 945, y: 660, baseX: 945, baseY: 660, w: 88, h: 24, ampX: 250, ampY: 0, speed: 0.44, phase: 1.5, blocking: false }
+      ];
+    }
     if (levelId === 5) {
       return [
         { id: 'OB1', label: 'SHUTTER A', x: 546, y: 315, baseX: 546, baseY: 315, w: 26, h: 86, ampX: 0, ampY: 112, speed: 0.58, phase: 0.0, blocking: false },
@@ -1285,6 +1327,11 @@
       evalEfficiency: 0,
       evalTimePace: 0,
       justUnlockedLevel2: false,
+      justUnlockedLevel3: false,
+      justUnlockedLevel4: false,
+      justUnlockedLevel5: false,
+      justUnlockedLevel6: false,
+      zoneBreached: false,
       needsBothWarning: false,
       solved: false,
       celebrateFlash: 0
@@ -1294,7 +1341,7 @@
   function loadMaxUnlockedLevel() {
     try {
       const saved = parseInt(global.localStorage.getItem('nautilus_catoptric_progress_v1') || '1', 10);
-      return saved >= 5 ? 5 : saved >= 4 ? 4 : saved >= 3 ? 3 : saved >= 2 ? 2 : 1;
+      return saved >= 6 ? 6 : saved >= 5 ? 5 : saved >= 4 ? 4 : saved >= 3 ? 3 : saved >= 2 ? 2 : 1;
     } catch (err) {
       return 1;
     }
@@ -1307,8 +1354,11 @@
   }
 
   function createInitialState(levelId) {
-    const activeLevel = levelId === 5 ? 5 : levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const activeLevel = levelId === 6 ? 6 : levelId === 5 ? 5 : levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
     const def = LEVELS[activeLevel] || LEVELS[1];
+    const startCap = def.batteryCap || 200;
+    const initCellA = Math.min(100, Math.max(0, startCap - 100));
+    const initCellB = Math.min(100, startCap);
     const trench = buildTrenchGeometry(activeLevel);
     const entities = createDefaultEntities(activeLevel);
     const particles = buildParticles();
@@ -1366,8 +1416,9 @@
       autoAlignActive: false,
       precisionMode: false,
       battery: {
-        cellA: 100, // 0..100
-        cellB: 100, // 0..100
+        cellA: initCellA, // 0..100
+        cellB: initCellB, // 0..100
+        maxTotal: startCap,
         dashCharges: 3, // max 3 rapid-reposition dash pips
         dashMaxCharges: 3,
         dashRegenTimer: 0,
@@ -1390,8 +1441,11 @@
   }
 
   function loadLevel(state, levelId) {
-    const nextId = levelId === 5 ? 5 : levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const nextId = levelId === 6 ? 6 : levelId === 5 ? 5 : levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
     const def = LEVELS[nextId] || LEVELS[1];
+    const startCap = def.batteryCap || 200;
+    const initCellA = Math.min(100, Math.max(0, startCap - 100));
+    const initCellB = Math.min(100, startCap);
     const trench = buildTrenchGeometry(nextId);
     const fresh = createDefaultEntities(nextId);
     const receivers = fresh.receivers || [fresh.receiver];
@@ -1433,8 +1487,9 @@
     state.dashRings = [];
     state.dashTrails = [];
     state.battery = {
-      cellA: 100,
-      cellB: 100,
+      cellA: initCellA,
+      cellB: initCellB,
+      maxTotal: startCap,
       dashCharges: 3,
       dashMaxCharges: 3,
       dashRegenTimer: 0,
@@ -1465,7 +1520,7 @@
     const rec3 = state.receivers[2];
     const emitter = G.getEmitterOrigin(state.rig);
 
-    if (state.levelId === 5 && r4 && r5 && rec3) {
+    if (state.levelId >= 5 && r4 && r5 && rec3) {
       r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
       r2.targetAngle = G.idealMirrorAngle(r1, r2, r3);
       r3.targetAngle = G.idealMirrorAngle(r2, r3, rec1);

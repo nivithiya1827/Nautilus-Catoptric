@@ -186,6 +186,13 @@ body {
   box-shadow: 0 0 14px rgba(255, 68, 108, 0.34);
 }
 
+.diff-badge.gauntlet {
+  color: #ffe28a;
+  background: linear-gradient(90deg, rgba(255, 76, 98, 0.28), rgba(242, 199, 119, 0.24));
+  border-color: rgba(255, 198, 92, 0.85);
+  box-shadow: 0 0 16px rgba(255, 118, 92, 0.38);
+}
+
 /* Compact beginner objective card */
 .hud-objectives {
   top: 86px;
