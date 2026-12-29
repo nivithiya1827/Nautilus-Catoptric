@@ -1009,9 +1009,36 @@
       r.angle = G.lerpAngle(r.angle, r.targetAngle, Math.min(1, dt * 15));
     }
 
+    // Update moving underwater ballast obstacles BEFORE ray-tracing so beam hits stay exact
+    const obstacles = state.movingObstacles || [];
+    for (let i = 0; i < obstacles.length; i++) {
+      const ob = obstacles[i];
+      ob.x = ob.baseX + Math.sin(state.time * ob.speed + ob.phase) * (ob.ampX || 0);
+      ob.y = ob.baseY + Math.sin(state.time * ob.speed + ob.phase) * (ob.ampY || 0);
+      ob.blocking = false;
+    }
+
     // 3. Exact 2D ray-cast & double-sided catoptric reflection trace
     const beam = G.traceSolarBeam(state, 8);
     state.beam = beam;
+
+    // Mark which moving obstacles are actively intercepting sunlight this frame
+    for (let i = 0; i < beam.segments.length; i++) {
+      const seg = beam.segments[i];
+      if (seg.hitKind === 'obstacle') {
+        for (let oi = 0; oi < obstacles.length; oi++) {
+          const ob = obstacles[oi];
+          if (
+            seg.x2 >= ob.x - ob.w * 0.5 - 3 &&
+            seg.x2 <= ob.x + ob.w * 0.5 + 3 &&
+            seg.y2 >= ob.y - ob.h * 0.5 - 3 &&
+            seg.y2 <= ob.y + ob.h * 0.5 + 3
+          ) {
+            ob.blocking = true;
+          }
+        }
+      }
+    }
 
     // Trigger subtle harmonic chime when a new reflector locks into the beam
     if (state.prevHitIds.size !== beam.reflectorsHit.size) {
@@ -1061,7 +1088,7 @@
           rgb: '130, 255, 224',
           life: 0.5 + Math.random() * 0.45
         });
-      } else if (seg.hitKind === 'rock' && Math.random() < 0.16) {
+      } else if ((seg.hitKind === 'rock' || seg.hitKind === 'obstacle') && Math.random() < (seg.hitKind === 'obstacle' ? 0.36 : 0.16)) {
         const a = Math.atan2(seg.ny, seg.nx) + (Math.random() - 0.5) * 1.4;
         const speed = 18 + Math.random() * 34;
         state.lightSparks.push({
@@ -1541,6 +1568,12 @@
     } else if (state.depthHazardActive) {
       statusBanner.classList.add('visible', 'danger');
       statusText.textContent = 'CRUSHING DEPTH — MOVE CLEAR OF PRESSURE FRONT';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
+    } else if (beam && beam.blockedByObstacle) {
+      statusBanner.classList.add('visible', 'warn');
+      statusText.textContent = 'BEAM BLOCKED — ADJUST REFLECTOR ANGLE OR TIMING';
       if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');

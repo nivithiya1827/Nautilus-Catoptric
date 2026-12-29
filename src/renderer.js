@@ -1724,6 +1724,103 @@
     ctx.restore();
   }
 
+  function drawMovingObstacles(ctx, state) {
+    const obs = state.movingObstacles || [];
+    if (!obs.length) return;
+    const t = state.time;
+
+    ctx.save();
+    for (let i = 0; i < obs.length; i++) {
+      const ob = obs[i];
+      const hw = ob.w * 0.5;
+      const hh = ob.h * 0.5;
+      const x1 = ob.x - hw;
+      const y1 = ob.y - hh;
+
+      // Overhead suspension guide cable
+      ctx.strokeStyle = 'rgba(130, 162, 180, 0.34)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(ob.x, -40);
+      ctx.lineTo(ob.x, y1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Glow flash when actively blocking a sunlight beam
+      if (ob.blocking) {
+        const bg = ctx.createRadialGradient(ob.x, ob.y, 12, ob.x, ob.y, Math.max(ob.w, ob.h) * 0.95);
+        bg.addColorStop(0, 'rgba(255, 174, 72, 0.42)');
+        bg.addColorStop(1, 'rgba(255, 120, 48, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(ob.x, ob.y, Math.max(ob.w, ob.h) * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Main riveted dark-iron ballast shutter body
+      const hullGrad = ctx.createLinearGradient(x1, y1, x1 + ob.w, y1 + ob.h);
+      hullGrad.addColorStop(0, '#2c3d4b');
+      hullGrad.addColorStop(0.5, '#192632');
+      hullGrad.addColorStop(1, '#0e1720');
+      ctx.fillStyle = hullGrad;
+      ctx.strokeStyle = ob.blocking ? '#ffad54' : 'rgba(218, 168, 86, 0.58)';
+      ctx.lineWidth = ob.blocking ? 2.6 : 1.8;
+      ctx.beginPath();
+      ctx.roundRect(x1, y1, ob.w, ob.h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Diagonal amber hazard stripes clipped inside shutter
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x1 + 2, y1 + 2, ob.w - 4, ob.h - 4, 4);
+      ctx.clip();
+      ctx.strokeStyle = ob.blocking ? 'rgba(255, 186, 86, 0.42)' : 'rgba(242, 192, 92, 0.16)';
+      ctx.lineWidth = 4;
+      for (let s = -ob.h; s < ob.h + ob.w; s += 16) {
+        ctx.beginPath();
+        ctx.moveTo(x1 - 8, y1 + s);
+        ctx.lineTo(x1 + ob.w + 8, y1 + s - ob.w);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Brass rivets at corners
+      ctx.fillStyle = ob.blocking ? '#ffe2a0' : '#a47634';
+      const rivets = [
+        [x1 + 5, y1 + 6], [x1 + ob.w - 5, y1 + 6],
+        [x1 + 5, y1 + ob.h - 6], [x1 + ob.w - 5, y1 + ob.h - 6]
+      ];
+      for (let rv = 0; rv < rivets.length; rv++) {
+        ctx.beginPath();
+        ctx.arc(rivets[rv][0], rivets[rv][1], 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Pulsing top/bottom caution beacons
+      const blink = 0.55 + 0.45 * Math.sin(t * 6.5 + i * 2);
+      ctx.fillStyle = ob.blocking
+        ? 'rgba(255, 130, 74, ' + blink.toFixed(2) + ')'
+        : 'rgba(255, 196, 98, ' + (blink * 0.72).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(ob.x, y1 - 4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ob.x, y1 + ob.h + 4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny blocking label when actively intercepting sunlight
+      if (ob.blocking) {
+        ctx.font = '700 9px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd188';
+        ctx.fillText('BLOCKED', ob.x, y1 - 12);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawVignette(ctx, viewW, viewH) {
     const cx = viewW * 0.5;
     const cy = viewH * 0.5;
@@ -1775,8 +1872,9 @@
     // 7. Solid basalt trench walls, floor ridge, platforms & glowing power conduit
     drawTrenchRocks(ctx, state);
 
-    // 8. Crushing depth gradient zones, sonar ping waves & hydro-dash shockwave rings
+    // 8. Crushing depth gradient zones, moving ballast obstacles & sonar/dash rings
     drawDepthGradients(ctx, state);
+    drawMovingObstacles(ctx, state);
     drawSonarPulses(ctx, state.sonarPulses);
     drawDashRings(ctx, state.dashRings);
 

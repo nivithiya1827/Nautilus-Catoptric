@@ -202,6 +202,7 @@
     let totalDistance = 0;
     let bounceCount = 0;
     let maxSegments = 16;
+    let blockedByObstacle = false;
 
     const WATER_ABSORPTION = 0.00032; // Slightly gentler for expanded 1600×900 trench
     const DIVERGENCE_RATE = 0.013;
@@ -258,6 +259,32 @@
           hitKind = 'receiver';
           hitReflector = null;
           hitReceiver = rec;
+        }
+      }
+
+      // Check moving underwater obstacles (opaque iron ballast shutters)
+      const obstacles = state.movingObstacles || [];
+      for (let oi = 0; oi < obstacles.length; oi++) {
+        const ob = obstacles[oi];
+        const hw = ob.w * 0.5;
+        const hh = ob.h * 0.5;
+        const ox1 = ob.x - hw, oy1 = ob.y - hh;
+        const ox2 = ob.x + hw, oy2 = ob.y + hh;
+        const edges = [
+          [ox1, oy1, ox2, oy1],
+          [ox2, oy1, ox2, oy2],
+          [ox2, oy2, ox1, oy2],
+          [ox1, oy2, ox1, oy1]
+        ];
+        for (let ei = 0; ei < 4; ei++) {
+          const e = edges[ei];
+          const hit = raySegmentIntersect(ox, oy, dx, dy, e[0], e[1], e[2], e[3]);
+          if (hit && (!nearest || hit.t < nearest.t)) {
+            nearest = hit;
+            hitKind = 'obstacle';
+            hitReflector = null;
+            hitReceiver = null;
+          }
         }
       }
 
@@ -421,6 +448,7 @@
           };
         }
       } else {
+        if (hitKind === 'obstacle') blockedByObstacle = true;
         segments.push(seg);
       }
     }
@@ -443,6 +471,7 @@
       receiverHit: primaryHit,
       bounceCount,
       reflectorsHit,
+      blockedByObstacle,
       totalDistance,
       deliveredFlux: hitKeys.length ? totalFlux / hitKeys.length : 0
     };

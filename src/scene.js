@@ -730,6 +730,96 @@
     ];
   }
 
+  function createMovingObstacles(levelId) {
+    // Opaque riveted ballast shutters that drift across reflection lanes
+    // requiring players to time shots or adjust reflector positions/angles!
+    if (levelId === 3) {
+      return [
+        {
+          id: 'OB1',
+          label: 'SHUTTER A',
+          x: 682,
+          y: 255,
+          baseX: 682,
+          baseY: 255,
+          w: 28,
+          h: 96,
+          ampX: 0,
+          ampY: 112,
+          speed: 0.56,
+          phase: 0.0,
+          blocking: false
+        },
+        {
+          id: 'OB2',
+          label: 'SHUTTER B',
+          x: 1082,
+          y: 265,
+          baseX: 1082,
+          baseY: 265,
+          w: 28,
+          h: 92,
+          ampX: 0,
+          ampY: 104,
+          speed: 0.64,
+          phase: 2.8,
+          blocking: false
+        }
+      ];
+    }
+    if (levelId === 2) {
+      return [
+        {
+          id: 'OB1',
+          label: 'SHUTTER A',
+          x: 650,
+          y: 344,
+          baseX: 650,
+          baseY: 344,
+          w: 24,
+          h: 72,
+          ampX: 0,
+          ampY: 64,
+          speed: 0.52,
+          phase: 1.1,
+          blocking: false
+        },
+        {
+          id: 'OB2',
+          label: 'SHUTTER B',
+          x: 976,
+          y: 274,
+          baseX: 976,
+          baseY: 274,
+          w: 22,
+          h: 58,
+          ampX: 48,
+          ampY: 26,
+          speed: 0.48,
+          phase: 3.4,
+          blocking: false
+        }
+      ];
+    }
+    return [
+      {
+        id: 'OB1',
+        label: 'BALLAST SHUTTER',
+        x: 712,
+        y: 204,
+        baseX: 712,
+        baseY: 204,
+        w: 26,
+        h: 88,
+        ampX: 0,
+        ampY: 108,
+        speed: 0.44,
+        phase: 0.6,
+        blocking: false
+      }
+    ];
+  }
+
   function makePuzzleState(levelId) {
     const def = LEVELS[levelId] || LEVELS[1];
     return {
@@ -835,6 +925,7 @@
       },
       dashRings: [],
       depthZones: createDepthZones(activeLevel),
+      movingObstacles: createMovingObstacles(activeLevel),
       depthHazardActive: false,
       depthHazardState: 'clear', // 'clear' | 'warn' | 'crushing'
       puzzle: makePuzzleState(activeLevel)
@@ -856,6 +947,7 @@
     state.kelp = buildKelpStrands(nextId);
     state.conduit = createConduitPath(nextId);
     state.depthZones = createDepthZones(nextId);
+    state.movingObstacles = createMovingObstacles(nextId);
     state.depthHazardActive = false;
     state.depthHazardState = 'clear';
     state.vents = nextId === 3
