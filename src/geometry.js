@@ -205,6 +205,10 @@
     let receiverHit = null;
     let bounceCount = 0;
     let strength = 1.0;
+    let totalDistance = 0;
+    let beamHalfWidth = 4.5;
+    const WATER_ABSORPTION = 0.00038; // Subtle underwater Beer-Lambert attenuation
+    const DIVERGENCE_RATE = 0.014;    // Gentle volumetric shaft expansion through water
 
     for (let step = 0; step <= limit; step++) {
       let nearest = null;
@@ -251,56 +255,108 @@
 
       if (!nearest) {
         // Extend beam far out into open abyss
-        const ex = ox + dx * 1800;
-        const ey = oy + dy * 1800;
+        const voidLen = 1800;
+        const ex = ox + dx * voidLen;
+        const ey = oy + dy * voidLen;
+        const endStrength = Math.max(0.08, strength * Math.exp(-voidLen * WATER_ABSORPTION));
+        const endWidth = Math.min(34, beamHalfWidth + voidLen * DIVERGENCE_RATE);
         segments.push({
           x1: ox,
           y1: oy,
           x2: ex,
           y2: ey,
+          dx,
+          dy,
           nx: -dx,
           ny: -dy,
+          length: voidLen,
           bounceIndex: bounceCount,
           hitKind: 'void',
-          strength
+          reflectorId: null,
+          startStrength: strength,
+          endStrength,
+          strength: (strength + endStrength) * 0.5,
+          startWidth: beamHalfWidth,
+          endWidth,
+          incidenceRad: 0,
+          mirrorAngle: null,
+          inDirX: dx,
+          inDirY: dy,
+          outDirX: dx,
+          outDirY: dy
         });
         break;
       }
 
-      segments.push({
+      const segLen = nearest.t;
+      totalDistance += segLen;
+      const endStrength = Math.max(0.28, strength * Math.exp(-segLen * WATER_ABSORPTION));
+      const endWidth = Math.min(26, beamHalfWidth + segLen * DIVERGENCE_RATE);
+
+      // Exact angle of incidence between reversed incoming ray and surface normal
+      const cosInc = clamp(-(dx * nearest.nx + dy * nearest.ny), 0, 1);
+      const incidenceRad = Math.acos(cosInc);
+
+      const seg = {
         x1: ox,
         y1: oy,
         x2: nearest.x,
         y2: nearest.y,
+        dx,
+        dy,
         nx: nearest.nx,
         ny: nearest.ny,
+        length: segLen,
         bounceIndex: bounceCount,
         hitKind,
         reflectorId: hitReflector ? hitReflector.id : null,
-        strength
-      });
+        startStrength: strength,
+        endStrength,
+        strength: (strength + endStrength) * 0.5,
+        startWidth: beamHalfWidth,
+        endWidth,
+        incidenceRad,
+        incidenceDeg: (incidenceRad * 180) / Math.PI,
+        mirrorAngle: hitReflector ? hitReflector.angle : null,
+        inDirX: dx,
+        inDirY: dy,
+        outDirX: dx,
+        outDirY: dy
+      };
 
       if (hitKind === 'reflector') {
         bounceCount += 1;
         reflectorsHit.add(hitReflector.id);
         const reflDir = reflectVector(dx, dy, nearest.nx, nearest.ny);
+        seg.outDirX = reflDir.x;
+        seg.outDirY = reflDir.y;
+        segments.push(seg);
+
+        // Schlick-inspired Fresnel bonus: shallow grazing bounces keep slightly more energy
+        const grazing = Math.pow(1 - cosInc, 3);
+        const reflectance = clamp(0.91 + 0.06 * grazing, 0.88, 0.97);
         ox = nearest.x + reflDir.x * 1.2;
         oy = nearest.y + reflDir.y * 1.2;
         dx = reflDir.x;
         dy = reflDir.y;
         lastReflectorId = hitReflector.id;
-        strength = Math.max(0.55, strength * 0.94);
+        strength = Math.max(0.45, endStrength * reflectance);
+        // Quartz mirror slightly tightens the beam core after reflection
+        beamHalfWidth = clamp(endWidth * 0.62, 4.0, 9.5);
       } else if (hitKind === 'receiver') {
+        segments.push(seg);
         hitsReceiver = true;
         receiverHit = {
           x: nearest.x,
           y: nearest.y,
           nx: nearest.nx,
           ny: nearest.ny,
-          bounces: bounceCount
+          bounces: bounceCount,
+          flux: endStrength
         };
         break;
       } else {
+        segments.push(seg);
         // Stopped by basalt wall / rock shelf
         break;
       }
@@ -311,7 +367,9 @@
       hitsReceiver,
       receiverHit,
       bounceCount,
-      reflectorsHit
+      reflectorsHit,
+      totalDistance,
+      deliveredFlux: receiverHit ? receiverHit.flux : 0
     };
   }
 

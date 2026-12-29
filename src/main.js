@@ -547,6 +547,68 @@
       r.hitGlow = G.lerp(r.hitGlow, hit ? 1 : 0, Math.min(1, dt * 9));
     }
 
+    // Spawn luminous caustic sparks flying off reflectors and into the Solar Receiver
+    for (let i = 0; i < beam.segments.length; i++) {
+      const seg = beam.segments[i];
+      if (seg.hitKind === 'reflector' && Math.random() < 0.42) {
+        const spread = (Math.random() - 0.5) * 1.1;
+        const speed = 32 + Math.random() * 68;
+        const dirA = Math.atan2(seg.outDirY, seg.outDirX) + spread;
+        state.lightSparks.push({
+          x: seg.x2,
+          y: seg.y2,
+          vx: Math.cos(dirA) * speed,
+          vy: Math.sin(dirA) * speed,
+          r: 1.0 + Math.random() * 1.8,
+          alpha: 0.85,
+          rgb: '170, 248, 255',
+          life: 0.45 + Math.random() * 0.4
+        });
+      } else if (seg.hitKind === 'receiver' && Math.random() < 0.58) {
+        const a = Math.random() * Math.PI * 2;
+        const speed = 28 + Math.random() * 58;
+        state.lightSparks.push({
+          x: seg.x2,
+          y: seg.y2,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed - 12,
+          r: 1.2 + Math.random() * 2.1,
+          alpha: 0.92,
+          rgb: '130, 255, 224',
+          life: 0.5 + Math.random() * 0.45
+        });
+      } else if (seg.hitKind === 'rock' && Math.random() < 0.16) {
+        const a = Math.atan2(seg.ny, seg.nx) + (Math.random() - 0.5) * 1.4;
+        const speed = 18 + Math.random() * 34;
+        state.lightSparks.push({
+          x: seg.x2,
+          y: seg.y2,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed,
+          r: 0.9 + Math.random() * 1.4,
+          alpha: 0.68,
+          rgb: '255, 224, 148',
+          life: 0.35 + Math.random() * 0.35
+        });
+      }
+    }
+
+    for (let i = state.lightSparks.length - 1; i >= 0; i--) {
+      const sp = state.lightSparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= Math.exp(-2.8 * dt);
+      sp.vy *= Math.exp(-2.8 * dt);
+      sp.life -= dt;
+      sp.alpha = Math.max(0, sp.life * 1.6);
+      if (sp.life <= 0) {
+        state.lightSparks.splice(i, 1);
+      }
+    }
+    if (state.lightSparks.length > 90) {
+      state.lightSparks.splice(0, state.lightSparks.length - 90);
+    }
+
     // 4. Solar receiver charging & completion state
     const rec = state.receiver;
     rec.receiving = beam.hitsReceiver;
@@ -640,14 +702,15 @@
       statusBanner.classList.add('visible');
       statusText.textContent =
         beam && beam.hitsReceiver && beam.bounceCount >= 2
-          ? '2-BOUNCE HARMONIC LOCK — CONDUIT ENERGIZED'
+          ? '2-BOUNCE HARMONIC LOCK · ' + Math.round((beam.deliveredFlux || 0) * 100) + '% FLUX'
           : 'SOLAR CONDUIT ENERGIZED';
     } else if (state.receiver.receiving) {
       statusBanner.classList.add('visible');
+      const fluxPct = Math.round((beam.deliveredFlux || 0) * 100);
       statusText.textContent =
         beam.bounceCount >= 2
-          ? 'CHARGING VIA ' + beam.bounceCount + ' REFLECTORS'
-          : 'RECEIVER CHARGING';
+          ? 'CHARGING VIA ' + beam.bounceCount + ' REFLECTORS · ' + fluxPct + '% FLUX'
+          : 'RECEIVER CHARGING · ' + fluxPct + '% FLUX';
     } else {
       statusBanner.classList.remove('visible');
     }

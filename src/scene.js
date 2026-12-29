@@ -270,6 +270,7 @@
       marineSnow: particles.marineSnow,
       bubbles: particles.bubbles,
       thrusterBubbles: [],
+      lightSparks: [],
       sonarPulses: [],
       rig: entities.rig,
       reflectors: entities.reflectors,

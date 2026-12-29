@@ -568,9 +568,21 @@
     ctx.restore();
   }
 
+  function drawTaperedQuad(ctx, x1, y1, x2, y2, px, py, hw1, hw2, fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x1 + px * hw1, y1 + py * hw1);
+    ctx.lineTo(x2 + px * hw2, y2 + py * hw2);
+    ctx.lineTo(x2 - px * hw2, y2 - py * hw2);
+    ctx.lineTo(x1 - px * hw1, y1 - py * hw1);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawSolarBeams(ctx, state) {
     const beam = state.beam;
     if (!beam || !beam.segments.length) return;
+    const t = state.time;
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -578,97 +590,257 @@
 
     for (let i = 0; i < beam.segments.length; i++) {
       const s = beam.segments[i];
+      const len = s.length || Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+      const dirX = s.dx !== undefined ? s.dx : (s.x2 - s.x1) / Math.max(len, 1);
+      const dirY = s.dy !== undefined ? s.dy : (s.y2 - s.y1) / Math.max(len, 1);
+      const perpX = -dirY;
+      const perpY = dirX;
+
       const bounced = s.bounceIndex > 0;
       const energized = beam.hitsReceiver && i === beam.segments.length - 1;
-      const pulse = 0.92 + 0.08 * Math.sin(state.time * 9 + i * 1.7);
-      const wScale = pulse * s.strength;
+      const shimmer = 0.93 + 0.07 * Math.sin(t * 7.2 + i * 1.9);
+      const s0 = (s.startStrength !== undefined ? s.startStrength : s.strength) * shimmer;
+      const s1 = (s.endStrength !== undefined ? s.endStrength : s.strength) * shimmer;
+      const hw0 = s.startWidth || 4.8;
+      const hw1 = s.endWidth || 9.5;
 
-      const outerColor = energized
-        ? 'rgba(46, 242, 194, 0.16)'
+      // Color palette shifts realistically as sunlight reflects off quartz mirrors
+      // and converges into the bioluminescent Solar Receiver
+      const haloRGB = energized
+        ? '46, 242, 194'
         : bounced
-          ? 'rgba(130, 232, 255, 0.16)'
-          : 'rgba(255, 206, 102, 0.15)';
-      const midColor = energized
-        ? 'rgba(116, 255, 224, 0.42)'
+          ? '120, 228, 255'
+          : '255, 206, 108';
+      const jacketRGB = energized
+        ? '138, 255, 226'
         : bounced
-          ? 'rgba(220, 248, 255, 0.42)'
-          : 'rgba(255, 228, 138, 0.42)';
-      const coreColor = 'rgba(255, 252, 232, 0.96)';
+          ? '216, 246, 255'
+          : '255, 234, 152';
 
-      // 1. Wide volumetric water-scatter halo
-      ctx.strokeStyle = outerColor;
-      ctx.lineWidth = 42 * wScale;
+      // 1. Wide tapered volumetric water-scatter shaft (linear Beer-Lambert gradient)
+      const scatterGrad = ctx.createLinearGradient(s.x1, s.y1, s.x2, s.y2);
+      scatterGrad.addColorStop(0, 'rgba(' + haloRGB + ', ' + (0.20 * s0).toFixed(3) + ')');
+      scatterGrad.addColorStop(0.55, 'rgba(' + haloRGB + ', ' + (0.12 * ((s0 + s1) * 0.5)).toFixed(3) + ')');
+      scatterGrad.addColorStop(1, 'rgba(' + haloRGB + ', ' + (0.06 * s1).toFixed(3) + ')');
+      drawTaperedQuad(ctx, s.x1, s.y1, s.x2, s.y2, perpX, perpY, hw0 * 5.2, hw1 * 3.8, scatterGrad);
+
+      // 2. Subtle prismatic chromatic dispersion fringe on reflected rays
+      if (bounced) {
+        ctx.strokeStyle = 'rgba(255, 212, 134, ' + (0.16 * s0).toFixed(3) + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(s.x1 + perpX * 4.2, s.y1 + perpY * 4.2);
+        ctx.lineTo(s.x2 + perpX * 6.0, s.y2 + perpY * 6.0);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(96, 220, 255, ' + (0.20 * s0).toFixed(3) + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(s.x1 - perpX * 4.2, s.y1 - perpY * 4.2);
+        ctx.lineTo(s.x2 - perpX * 6.0, s.y2 - perpY * 6.0);
+        ctx.stroke();
+      }
+
+      // 3. Tapered medium luminous beam jacket
+      const jacketGrad = ctx.createLinearGradient(s.x1, s.y1, s.x2, s.y2);
+      jacketGrad.addColorStop(0, 'rgba(' + jacketRGB + ', ' + (0.48 * s0).toFixed(3) + ')');
+      jacketGrad.addColorStop(1, 'rgba(' + jacketRGB + ', ' + (0.24 * s1).toFixed(3) + ')');
+      drawTaperedQuad(ctx, s.x1, s.y1, s.x2, s.y2, perpX, perpY, hw0 * 1.45, hw1 * 1.15, jacketGrad);
+
+      // 4. Animated underwater caustic ripple ribbon flowing down the beam
+      if (len > 40) {
+        ctx.strokeStyle = 'rgba(255, 252, 226, ' + (0.22 * s0).toFixed(3) + ')';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const steps = Math.min(34, Math.max(8, Math.floor(len / 22)));
+        for (let k = 0; k <= steps; k++) {
+          const u = k / steps;
+          const wave = Math.sin(u * len * 0.045 - t * 6.5 + i * 2.1) * (hw0 * 0.6 + u * 3.2);
+          const wx = s.x1 + dirX * (u * len) + perpX * wave;
+          const wy = s.y1 + dirY * (u * len) + perpY * wave;
+          if (k === 0) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        }
+        ctx.stroke();
+      }
+
+      // 5. Crisp incandescent sunlight core (attenuates softly with distance)
+      const coreGrad = ctx.createLinearGradient(s.x1, s.y1, s.x2, s.y2);
+      coreGrad.addColorStop(0, 'rgba(255, 254, 240, ' + Math.min(1, 0.98 * s0 + 0.05).toFixed(3) + ')');
+      coreGrad.addColorStop(1, 'rgba(255, 252, 232, ' + Math.min(1, 0.88 * s1).toFixed(3) + ')');
+      ctx.strokeStyle = coreGrad;
+      ctx.lineWidth = Math.max(1.8, (3.6 - i * 0.25) * ((s0 + s1) * 0.5));
       ctx.beginPath();
       ctx.moveTo(s.x1, s.y1);
       ctx.lineTo(s.x2, s.y2);
       ctx.stroke();
 
-      // 2. Medium luminous beam jacket
-      ctx.strokeStyle = midColor;
-      ctx.lineWidth = 12 * wScale;
-      ctx.beginPath();
-      ctx.moveTo(s.x1, s.y1);
-      ctx.lineTo(s.x2, s.y2);
-      ctx.stroke();
-
-      // 3. Crisp diamond-gold optical core
-      ctx.strokeStyle = coreColor;
-      ctx.lineWidth = 3.2 * wScale;
-      ctx.beginPath();
-      ctx.moveTo(s.x1, s.y1);
-      ctx.lineTo(s.x2, s.y2);
-      ctx.stroke();
-
-      // Traveling photon motes along the beam
-      const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
-      const count = Math.min(8, Math.max(2, Math.floor(len / 95)));
-      const dirX = (s.x2 - s.x1) / Math.max(len, 1);
-      const dirY = (s.y2 - s.y1) / Math.max(len, 1);
+      // 6. Traveling photon motes streaming toward reflectors & receiver
+      const count = Math.min(11, Math.max(2, Math.floor(len / 72)));
+      const speed = energized ? 1.35 : 0.95;
       for (let m = 0; m < count; m++) {
-        const u = ((state.time * 0.9 + m / count + i * 0.23) % 1);
+        const u = ((t * speed + m / count + i * 0.29) % 1);
         const mx = s.x1 + dirX * (u * len);
         const my = s.y1 + dirY * (u * len);
-        ctx.fillStyle = energized ? 'rgba(182, 255, 236, 0.85)' : 'rgba(255, 248, 206, 0.82)';
+        const moteR = 1.6 + (1 - u) * 1.4;
+        ctx.fillStyle = energized
+          ? 'rgba(196, 255, 240, ' + (0.9 * (1 - u * 0.25)).toFixed(3) + ')'
+          : 'rgba(255, 250, 214, ' + (0.85 * (1 - u * 0.3)).toFixed(3) + ')';
         ctx.beginPath();
-        ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+        ctx.arc(mx, my, moteR, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Impact caustic flare at bounce / rock / receiver hit points
+      // 7. Physically shaped impact flares & caustic splashes at every hit point
       if (s.hitKind !== 'void') {
-        const rFlare = s.hitKind === 'receiver' ? 46 : s.hitKind === 'reflector' ? 32 : 28;
-        const fGrad = ctx.createRadialGradient(s.x2, s.y2, 2, s.x2, s.y2, rFlare);
-        if (s.hitKind === 'receiver') {
-          fGrad.addColorStop(0, 'rgba(255, 255, 240, 0.95)');
-          fGrad.addColorStop(0.35, 'rgba(46, 242, 194, 0.55)');
-          fGrad.addColorStop(1, 'rgba(46, 242, 194, 0)');
-        } else if (s.hitKind === 'reflector') {
-          fGrad.addColorStop(0, 'rgba(255, 255, 244, 0.95)');
-          fGrad.addColorStop(0.32, 'rgba(138, 242, 255, 0.52)');
-          fGrad.addColorStop(1, 'rgba(138, 242, 255, 0)');
-        } else {
-          fGrad.addColorStop(0, 'rgba(255, 240, 188, 0.82)');
-          fGrad.addColorStop(0.4, 'rgba(255, 196, 98, 0.34)');
-          fGrad.addColorStop(1, 'rgba(255, 196, 98, 0)');
-        }
-        ctx.fillStyle = fGrad;
-        ctx.beginPath();
-        ctx.arc(s.x2, s.y2, rFlare, 0, Math.PI * 2);
-        ctx.fill();
+        const hx = s.x2;
+        const hy = s.y2;
 
-        // Crisp star sparkle on mirror hit
         if (s.hitKind === 'reflector') {
-          ctx.strokeStyle = 'rgba(255, 255, 245, 0.72)';
-          ctx.lineWidth = 1.4;
-          const sp = 11 + Math.sin(state.time * 12 + i) * 3;
+          // Elliptical specular flash aligned flat along the quartz mirror plane
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(s.mirrorAngle || 0);
+          const eGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 28);
+          eGrad.addColorStop(0, 'rgba(255, 255, 248, 0.98)');
+          eGrad.addColorStop(0.35, 'rgba(146, 244, 255, 0.65)');
+          eGrad.addColorStop(1, 'rgba(120, 224, 255, 0)');
+          ctx.fillStyle = eGrad;
           ctx.beginPath();
-          ctx.moveTo(s.x2 - sp, s.y2);
-          ctx.lineTo(s.x2 + sp, s.y2);
-          ctx.moveTo(s.x2, s.y2 - sp);
-          ctx.lineTo(s.x2, s.y2 + sp);
+          ctx.ellipse(0, 0, 28, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Soft circular water scatter halo around mirror hit point
+          const mHalo = ctx.createRadialGradient(hx, hy, 2, hx, hy, 40);
+          mHalo.addColorStop(0, 'rgba(255, 252, 232, 0.72)');
+          mHalo.addColorStop(0.4, 'rgba(124, 236, 255, 0.32)');
+          mHalo.addColorStop(1, 'rgba(60, 190, 230, 0)');
+          ctx.fillStyle = mHalo;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 40, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Anisotropic star glare spikes
+          ctx.strokeStyle = 'rgba(255, 255, 248, 0.76)';
+          ctx.lineWidth = 1.3;
+          const sp = 14 + Math.sin(t * 11 + i) * 3;
+          ctx.beginPath();
+          ctx.moveTo(hx - sp, hy);
+          ctx.lineTo(hx + sp, hy);
+          ctx.moveTo(hx, hy - sp);
+          ctx.lineTo(hx, hy + sp);
+          ctx.moveTo(hx - sp * 0.52, hy - sp * 0.52);
+          ctx.lineTo(hx + sp * 0.52, hy + sp * 0.52);
+          ctx.moveTo(hx - sp * 0.52, hy + sp * 0.52);
+          ctx.lineTo(hx + sp * 0.52, hy - sp * 0.52);
+          ctx.stroke();
+
+          // Law-of-reflection optical arc (θi = θr) when inspecting/tilting this mirror
+          const isInspected =
+            state.selectedId === s.reflectorId ||
+            (state.hovered && state.hovered.id === s.reflectorId) ||
+            (state.drag && state.drag.id === s.reflectorId);
+          if (isInspected && s.incidenceDeg > 2) {
+            const nAngle = Math.atan2(s.ny, s.nx);
+            const inAngle = Math.atan2(-s.inDirY, -s.inDirX);
+            const outAngle = Math.atan2(s.outDirY, s.outDirX);
+            const arcR = 32;
+
+            ctx.strokeStyle = 'rgba(130, 242, 255, 0.55)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.lineTo(hx + s.nx * 44, hy + s.ny * 44);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const dIn = G.wrapAngle(inAngle - nAngle);
+            const dOut = G.wrapAngle(outAngle - nAngle);
+            ctx.strokeStyle = 'rgba(255, 224, 140, 0.72)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(hx, hy, arcR, nAngle, nAngle + dIn, dIn < 0);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(116, 248, 255, 0.72)';
+            ctx.beginPath();
+            ctx.arc(hx, hy, arcR + 4, nAngle, nAngle + dOut, dOut < 0);
+            ctx.stroke();
+
+            ctx.font = '700 9px ui-monospace, Consolas, monospace';
+            ctx.fillStyle = 'rgba(255, 240, 190, 0.9)';
+            ctx.textAlign = 'center';
+            ctx.fillText(
+              '\u03B8=' + s.incidenceDeg.toFixed(0) + '\u00B0',
+              hx + s.nx * 54,
+              hy + s.ny * 54
+            );
+          }
+        } else if (s.hitKind === 'receiver') {
+          // Converging sunlit intake halo on the Solar Receiver dome
+          const rFlare = 56 + Math.sin(t * 8) * 6;
+          const rGrad = ctx.createRadialGradient(hx, hy, 3, hx, hy, rFlare);
+          rGrad.addColorStop(0, 'rgba(255, 255, 244, 0.98)');
+          rGrad.addColorStop(0.28, 'rgba(98, 255, 218, 0.72)');
+          rGrad.addColorStop(0.65, 'rgba(46, 242, 194, 0.28)');
+          rGrad.addColorStop(1, 'rgba(46, 242, 194, 0)');
+          ctx.fillStyle = rGrad;
+          ctx.beginPath();
+          ctx.arc(hx, hy, rFlare, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Expanding energy intake ring pulling sunlight into receiver core
+          const rec = state.receiver;
+          const ringPhase = (t * 1.4) % 1;
+          ctx.strokeStyle = 'rgba(146, 255, 228, ' + ((1 - ringPhase) * 0.65).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(rec.x, rec.y, 18 + (1 - ringPhase) * 28, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Soft connecting beam straight into the center prism core
+          ctx.strokeStyle = 'rgba(255, 255, 232, 0.85)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(hx, hy);
+          ctx.lineTo(rec.x, rec.y);
+          ctx.stroke();
+        } else {
+          // Warm ambient caustic splash pool across the basalt rock wall / reef
+          const rockAngle = Math.atan2(s.ny, s.nx) + Math.PI * 0.5;
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(rockAngle);
+          const wGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 44);
+          wGrad.addColorStop(0, 'rgba(255, 242, 196, 0.86)');
+          wGrad.addColorStop(0.32, 'rgba(255, 192, 92, 0.40)');
+          wGrad.addColorStop(1, 'rgba(255, 160, 62, 0)');
+          ctx.fillStyle = wGrad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 44, 18, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Shimmering caustic ripple ring on impact
+          const rip = (t * 0.9 + i * 0.3) % 1;
+          ctx.strokeStyle = 'rgba(255, 226, 152, ' + ((1 - rip) * 0.35).toFixed(3) + ')';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 8 + rip * 26, 0, Math.PI * 2);
           ctx.stroke();
         }
       }
+    }
+
+    // 8. Reflected caustic spark particles flying from bounce points
+    const sparks = state.lightSparks || [];
+    for (let i = 0; i < sparks.length; i++) {
+      const sp = sparks[i];
+      ctx.fillStyle = 'rgba(' + sp.rgb + ', ' + sp.alpha.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.restore();
