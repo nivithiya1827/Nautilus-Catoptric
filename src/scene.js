@@ -32,6 +32,79 @@
       { x: 1152, y: 95 }
     ];
 
+    if (levelId === 3) {
+      // Level 3: "The Twin Basins" — Expanded 1600×900 multi-platform abyssal trench
+      // featuring 3 reflectors (R2 is a dichroic 50/50 beam-splitter!) and 2 solar receivers!
+      const lWall = [
+        { x: -180, y: -140 },
+        { x: 148, y: -140 },
+        { x: 122, y: 95 },
+        { x: 96, y: 260 },
+        { x: 112, y: 425 },
+        { x: 84, y: 580 },
+        { x: 124, y: 740 },
+        { x: -180, y: 790 }
+      ];
+      const rWall = [
+        { x: 1475, y: -140 },
+        { x: 1800, y: -140 },
+        { x: 1800, y: 800 },
+        { x: 1470, y: 760 },
+        { x: 1502, y: 635 },
+        { x: 1528, y: 495 },
+        { x: 1505, y: 340 },
+        { x: 1524, y: 185 },
+        { x: 1486, y: 40 }
+      ];
+      const fRidge = [
+        { x: -180, y: 1020 },
+        { x: -180, y: 750 },
+        { x: 110, y: 726 },
+        { x: 315, y: 734 },
+        { x: 465, y: 760 },
+        { x: 590, y: 718 },
+        { x: 675, y: 642 },
+        { x: 750, y: 722 },
+        { x: 940, y: 722 },
+        { x: 1045, y: 762 },
+        { x: 1145, y: 660 },
+        { x: 1235, y: 728 },
+        { x: 1410, y: 728 },
+        { x: 1515, y: 748 },
+        { x: 1800, y: 785 },
+        { x: 1800, y: 1020 }
+      ];
+
+      // Elevated basalt platforms framing the expanded multi-level trench
+      // positioned cleanly beside the downward optical shafts so both receivers shine unobstructed!
+      const leftPlatform = [
+        { x: 425, y: 448 },
+        { x: 615, y: 448 },
+        { x: 590, y: 496 },
+        { x: 452, y: 502 }
+      ];
+      const midPlatform = [
+        { x: 615, y: 540 },
+        { x: 765, y: 540 },
+        { x: 742, y: 586 },
+        { x: 638, y: 590 }
+      ];
+      const rightPlatform = [
+        { x: 995, y: 446 },
+        { x: 1185, y: 446 },
+        { x: 1158, y: 496 },
+        { x: 1022, y: 500 }
+      ];
+
+      return {
+        leftWall: lWall,
+        rightWall: rWall,
+        floorRidge: fRidge,
+        extraPolys: [leftPlatform, midPlatform, rightPlatform],
+        platforms: [leftPlatform, midPlatform, rightPlatform]
+      };
+    }
+
     if (levelId === 2) {
       // Level 2: "The Abyssal Arch" — taller lower ridge + hanging upper stalactite baffle
       // creating a dramatic narrow window for threading sunlight across the Nautilus!
@@ -66,7 +139,7 @@
         { x: 528, y: 78 }
       ];
 
-      return { leftWall, rightWall, floorRidge, extraPolys: [ceilingArch] };
+      return { leftWall, rightWall, floorRidge, extraPolys: [ceilingArch], platforms: [] };
     }
 
     // Level 1: Stepped trench floor with central basalt seamount ridge that makes
@@ -92,7 +165,7 @@
       { x: 1440, y: 840 }
     ];
 
-    return { leftWall, rightWall, floorRidge, extraPolys: [] };
+    return { leftWall, rightWall, floorRidge, extraPolys: [], platforms: [] };
   }
 
   function buildParallaxRidges() {
@@ -118,16 +191,26 @@
     ];
   }
 
-  function buildKelpStrands() {
-    const anchors = [
-      { x: 165, y: 598, h: 98, count: 6 },
-      { x: 194, y: 602, h: 72, count: 5 },
-      { x: 342, y: 616, h: 86, count: 6 },
-      { x: 462, y: 586, h: 64, count: 5 },
-      { x: 782, y: 544, h: 74, count: 5 },
-      { x: 865, y: 600, h: 92, count: 6 },
-      { x: 1094, y: 604, h: 76, count: 5 }
-    ];
+  function buildKelpStrands(levelId) {
+    const anchors = levelId === 3
+      ? [
+          { x: 176, y: 730, h: 112, count: 6 },
+          { x: 214, y: 732, h: 80, count: 5 },
+          { x: 440, y: 758, h: 98, count: 6 },
+          { x: 616, y: 710, h: 82, count: 5 },
+          { x: 1046, y: 760, h: 102, count: 6 },
+          { x: 1200, y: 716, h: 84, count: 5 },
+          { x: 1444, y: 738, h: 96, count: 6 }
+        ]
+      : [
+          { x: 165, y: 598, h: 98, count: 6 },
+          { x: 194, y: 602, h: 72, count: 5 },
+          { x: 342, y: 616, h: 86, count: 6 },
+          { x: 462, y: 586, h: 64, count: 5 },
+          { x: 782, y: 544, h: 74, count: 5 },
+          { x: 865, y: 600, h: 92, count: 6 },
+          { x: 1094, y: 604, h: 76, count: 5 }
+        ];
     return anchors.map(function (a, i) {
       return {
         x: a.x,
@@ -174,6 +257,21 @@
   }
 
   function createConduitPath(levelId) {
+    if (levelId === 3) {
+      return [
+        { x: 1326, y: 720 },
+        { x: 1235, y: 728 },
+        { x: 1145, y: 660 },
+        { x: 1045, y: 762 },
+        { x: 940, y: 722 },
+        { x: 845, y: 722 },
+        { x: 750, y: 722 },
+        { x: 675, y: 642 },
+        { x: 590, y: 718 },
+        { x: 465, y: 760 },
+        { x: 315, y: 734 }
+      ];
+    }
     if (levelId === 2) {
       return [
         { x: 1064, y: 210 },
@@ -223,18 +321,179 @@
       id: 2,
       title: 'The Abyssal Arch',
       eyebrow: 'LEVEL 2 · 4,210 M',
+      worldW: 1280,
+      worldH: 720,
       baseScore: 1500,
       parTime: 30,
       energyTarget: 1100,
+      requiredReflectors: 2,
       objectives: [
         'Strike Reflector <strong>R1</strong>',
         'Thread arch to <strong>R2</strong>',
         'Energize <strong>Solar Receiver</strong>'
       ]
+    },
+    3: {
+      id: 3,
+      title: 'The Twin Basins',
+      eyebrow: 'LEVEL 3 · 5,180 M',
+      worldW: 1600,
+      worldH: 900,
+      baseScore: 2200,
+      parTime: 44,
+      energyTarget: 1850,
+      requiredReflectors: 3,
+      objectives: [
+        'Align <strong>R1</strong> to Splitter <strong>R2</strong>',
+        'Split <strong>R2</strong> to <strong>S1</strong> &amp; <strong>R3</strong>',
+        'Energize both <strong>S1</strong> &amp; <strong>S2</strong>'
+      ]
     }
   };
 
   function createDefaultEntities(levelId) {
+    if (levelId === 3) {
+      const rigPos = { x: 210, y: 605 };
+      const r1Pos = { x: 465, y: 290 };
+      const r2Pos = { x: 895, y: 295 };
+      // Exact collinear Y along R1->R2 line: 295 + (1265-895)*(5/430) = 299.3
+      const r3Pos = { x: 1265, y: 299 };
+      const s1Pos = { x: 855, y: 648 };
+      const s2Pos = { x: 1322, y: 656 };
+
+      const aimToR1 = Math.atan2(r1Pos.y - (rigPos.y - 4), r1Pos.x - rigPos.x);
+      const idealR1 = G.idealMirrorAngle({ x: rigPos.x, y: rigPos.y - 4 }, r1Pos, r2Pos);
+      const idealR2 = G.idealMirrorAngle(r1Pos, r2Pos, s1Pos);
+      const idealR3 = G.idealMirrorAngle(r2Pos, r3Pos, s2Pos);
+
+      const receivers = [
+        {
+          id: 'S1',
+          label: 'RECEIVER S1',
+          x: s1Pos.x,
+          y: s1Pos.y,
+          hitRadius: 34,
+          charge: 0,
+          receiving: false,
+          completed: false,
+          petalAngle: 0,
+          glowPulse: 0,
+          pedestalY: 722,
+          wallMount: false,
+          wallMountX: 0
+        },
+        {
+          id: 'S2',
+          label: 'RECEIVER S2',
+          x: s2Pos.x,
+          y: s2Pos.y,
+          hitRadius: 34,
+          charge: 0,
+          receiving: false,
+          completed: false,
+          petalAngle: 1.1,
+          glowPulse: 0,
+          pedestalY: 728,
+          wallMount: false,
+          wallMountX: 0
+        }
+      ];
+
+      return {
+        rig: {
+          x: rigPos.x,
+          y: rigPos.y,
+          vx: 0,
+          vy: 0,
+          radius: 28,
+          aimAngle: aimToR1,
+          targetAimAngle: aimToR1,
+          angVel: 0,
+          tilt: 0,
+          thrustDirX: 0,
+          thrustDirY: 0,
+          bobPhase: 0,
+          propPhase: 0
+        },
+        reflectors: [
+          {
+            id: 'R1',
+            label: 'R1',
+            x: r1Pos.x,
+            y: r1Pos.y,
+            targetX: r1Pos.x,
+            targetY: r1Pos.y,
+            vx: 0,
+            vy: 0,
+            angle: idealR1 - 0.08,
+            targetAngle: idealR1 - 0.08,
+            angVel: 0,
+            halfLength: 56,
+            handleDist: 72,
+            splitter: false,
+            hitGlow: 0,
+            hitPoint: null,
+            anchorX: 520,
+            anchorY: 448,
+            thrustDirX: 0,
+            thrustDirY: 0
+          },
+          {
+            id: 'R2',
+            label: 'R2',
+            x: r2Pos.x,
+            y: r2Pos.y,
+            targetX: r2Pos.x,
+            targetY: r2Pos.y,
+            vx: 0,
+            vy: 0,
+            angle: idealR2 - 0.14,
+            targetAngle: idealR2 - 0.14,
+            angVel: 0,
+            halfLength: 58,
+            handleDist: 74,
+            splitter: true,
+            hitGlow: 0,
+            hitPoint: null,
+            anchorX: 938,
+            anchorY: 722,
+            thrustDirX: 0,
+            thrustDirY: 0
+          },
+          {
+            id: 'R3',
+            label: 'R3',
+            x: r3Pos.x,
+            y: r3Pos.y,
+            targetX: r3Pos.x,
+            targetY: r3Pos.y,
+            vx: 0,
+            vy: 0,
+            angle: idealR3 + 0.15,
+            targetAngle: idealR3 + 0.15,
+            angVel: 0,
+            halfLength: 56,
+            handleDist: 72,
+            splitter: false,
+            hitGlow: 0,
+            hitPoint: null,
+            anchorX: 1245,
+            anchorY: 728,
+            thrustDirX: 0,
+            thrustDirY: 0
+          }
+        ],
+        receiver: receivers[0],
+        receivers,
+        reflectorPads: [
+          { x: 520, y: 448, label: 'P1' },
+          { x: 690, y: 540, label: 'P2' },
+          { x: 1090, y: 446, label: 'P3' },
+          { x: 1145, y: 660, label: 'P4' }
+        ]
+      };
+    }
+
     const isL2 = levelId === 2;
     const rigPos = isL2 ? { x: 204, y: 492 } : { x: 215, y: 418 };
     const r1Pos = isL2 ? { x: 416, y: 344 } : { x: 460, y: 196 };
@@ -311,6 +570,8 @@
         }
       ],
       receiver: {
+        id: 'S1',
+        label: 'SOLAR RECEIVER',
         x: recPos.x,
         y: recPos.y,
         hitRadius: 34,
@@ -322,7 +583,9 @@
         pedestalY: isL2 ? 608 : 600,
         wallMount: isL2,
         wallMountX: 1178
-      }
+      },
+      receivers: null,
+      reflectorPads: []
     };
   }
 
@@ -349,7 +612,7 @@
   function loadMaxUnlockedLevel() {
     try {
       const saved = parseInt(global.localStorage.getItem('nautilus_catoptric_progress_v1') || '1', 10);
-      return saved >= 2 ? 2 : 1;
+      return saved >= 3 ? 3 : saved >= 2 ? 2 : 1;
     } catch (err) {
       return 1;
     }
@@ -362,31 +625,41 @@
   }
 
   function createInitialState(levelId) {
-    const activeLevel = levelId === 2 ? 2 : 1;
+    const activeLevel = levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const def = LEVELS[activeLevel] || LEVELS[1];
     const trench = buildTrenchGeometry(activeLevel);
     const entities = createDefaultEntities(activeLevel);
     const particles = buildParticles();
     const colliders = [trench.leftWall, trench.rightWall, trench.floorRidge].concat(trench.extraPolys);
+    const receivers = entities.receivers || [entities.receiver];
 
     return {
       time: 0,
       levelId: activeLevel,
+      worldW: def.worldW || 1280,
+      worldH: def.worldH || 720,
       maxUnlockedLevel: loadMaxUnlockedLevel(),
       trench,
       colliders,
+      reflectorPads: entities.reflectorPads || [],
       parallax: buildParallaxRidges(),
-      kelp: buildKelpStrands(),
+      kelp: buildKelpStrands(activeLevel),
       conduit: createConduitPath(activeLevel),
-      vents: [
-        { x: 492, y: 545, radius: 14, phase: 0.4 },
-        { x: 824, y: 582, radius: 12, phase: 2.1 }
-      ],
+      vents: activeLevel === 3
+        ? [
+            { x: 675, y: 660, radius: 14, phase: 0.5 },
+            { x: 1145, y: 676, radius: 13, phase: 1.9 }
+          ]
+        : [
+            { x: 492, y: 545, radius: 14, phase: 0.4 },
+            { x: 824, y: 582, radius: 12, phase: 2.1 }
+          ],
       submarine: {
-        baseX: 642,
-        baseY: activeLevel === 2 ? 342 : 318,
-        x: 642,
-        y: activeLevel === 2 ? 342 : 318,
-        scale: activeLevel === 2 ? 0.84 : 0.96,
+        baseX: activeLevel === 3 ? 802 : 642,
+        baseY: activeLevel === 3 ? 582 : activeLevel === 2 ? 342 : 318,
+        x: activeLevel === 3 ? 802 : 642,
+        y: activeLevel === 3 ? 582 : activeLevel === 2 ? 342 : 318,
+        scale: activeLevel === 3 ? 1.05 : activeLevel === 2 ? 0.84 : 0.96,
         propPhase: 0,
         sonarAngle: 0,
         beaconPower: 0
@@ -398,12 +671,13 @@
       sonarPulses: [],
       rig: entities.rig,
       reflectors: entities.reflectors,
-      receiver: entities.receiver,
+      receiver: receivers[0],
+      receivers,
       beam: null,
       prevHitIds: new Set(),
-      selectedId: 'rig', // 'rig' | 'R1' | 'R2'
-      hovered: null, // { type: 'reflector'|'handle'|'rig'|'receiver', id }
-      drag: null, // { mode: 'move'|'rotate', id, offsetX, offsetY, angleOffset }
+      selectedId: 'rig', // 'rig' | 'R1' | 'R2' | 'R3'
+      hovered: null,
+      drag: null,
       pointerWorld: { x: entities.reflectors[0].x, y: entities.reflectors[0].y, active: false },
       autoAlignActive: false,
       precisionMode: false,
@@ -412,26 +686,44 @@
   }
 
   function loadLevel(state, levelId) {
-    const nextId = levelId === 2 ? 2 : 1;
+    const nextId = levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const def = LEVELS[nextId] || LEVELS[1];
     const trench = buildTrenchGeometry(nextId);
     const fresh = createDefaultEntities(nextId);
+    const receivers = fresh.receivers || [fresh.receiver];
     state.levelId = nextId;
+    state.worldW = def.worldW || 1280;
+    state.worldH = def.worldH || 720;
     state.trench = trench;
     state.colliders = [trench.leftWall, trench.rightWall, trench.floorRidge].concat(trench.extraPolys);
+    state.reflectorPads = fresh.reflectorPads || [];
+    state.kelp = buildKelpStrands(nextId);
     state.conduit = createConduitPath(nextId);
-    state.submarine.baseY = nextId === 2 ? 342 : 318;
+    state.vents = nextId === 3
+      ? [
+          { x: 675, y: 660, radius: 14, phase: 0.5 },
+          { x: 1145, y: 676, radius: 13, phase: 1.9 }
+        ]
+      : [
+          { x: 492, y: 545, radius: 14, phase: 0.4 },
+          { x: 824, y: 582, radius: 12, phase: 2.1 }
+        ];
+    state.submarine.baseX = nextId === 3 ? 802 : 642;
+    state.submarine.baseY = nextId === 3 ? 582 : nextId === 2 ? 342 : 318;
+    state.submarine.x = state.submarine.baseX;
     state.submarine.y = state.submarine.baseY;
-    state.submarine.scale = nextId === 2 ? 0.84 : 0.96;
+    state.submarine.scale = nextId === 3 ? 1.05 : nextId === 2 ? 0.84 : 0.96;
     state.rig = fresh.rig;
     state.reflectors = fresh.reflectors;
-    state.receiver = fresh.receiver;
+    state.receiver = receivers[0];
+    state.receivers = receivers;
     state.selectedId = 'rig';
     state.drag = null;
     state.autoAlignActive = false;
     state.prevHitIds = new Set();
     state.lightSparks = [];
     state.puzzle = makePuzzleState(nextId);
-    state.sonarPulses.push({ x: state.rig.x, y: state.rig.y, r: 10, maxR: 560, alpha: 0.72 });
+    state.sonarPulses.push({ x: state.rig.x, y: state.rig.y, r: 10, maxR: 600, alpha: 0.72 });
   }
 
   function resetSceneEntities(state) {
@@ -441,13 +733,19 @@
   function alignReflectorsToSolution(state) {
     const r1 = state.reflectors[0];
     const r2 = state.reflectors[1];
-    const rec = state.receiver;
+    const r3 = state.reflectors[2];
+    const rec1 = state.receivers[0];
+    const rec2 = state.receivers[1];
     const emitter = G.getEmitterOrigin(state.rig);
 
     r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
-    r2.targetAngle = G.idealMirrorAngle(r1, r2, rec);
+    r2.targetAngle = G.idealMirrorAngle(r1, r2, rec1);
     r1.angVel = 0;
     r2.angVel = 0;
+    if (r3 && rec2) {
+      r3.targetAngle = G.idealMirrorAngle(r2, r3, rec2);
+      r3.angVel = 0;
+    }
     state.rig.angVel = 0;
     state.rig.targetAimAngle = Math.atan2(r1.y - (state.rig.y - 4), r1.x - state.rig.x);
     state.autoAlignActive = true;

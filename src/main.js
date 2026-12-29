@@ -12,6 +12,7 @@
   const hudLevelTitle = document.getElementById('hud-level-title');
   const btnLvl1 = document.getElementById('btn-lvl-1');
   const btnLvl2 = document.getElementById('btn-lvl-2');
+  const btnLvl3 = document.getElementById('btn-lvl-3');
   const hudBounces = document.getElementById('hud-bounces');
   const hudCharge = document.getElementById('hud-charge');
   const hudChargeBar = document.getElementById('hud-charge-bar');
@@ -65,7 +66,7 @@
     canvas.style.width = viewW + 'px';
     canvas.style.height = viewH + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    xform = N.computeViewportTransform(viewW, viewH);
+    xform = N.computeViewportTransform(viewW, viewH, state.worldW, state.worldH);
   }
 
   function screenToWorld(clientX, clientY) {
@@ -219,7 +220,7 @@
     }
 
     // Right-click drag in open water smoothly rotates the currently active reflector
-    if (isRightButton && (state.selectedId === 'R1' || state.selectedId === 'R2')) {
+    if (isRightButton && state.selectedId !== 'rig') {
       const refl = state.reflectors.find(function (r) { return r.id === state.selectedId; });
       if (refl) {
         state.autoAlignActive = false;
@@ -262,8 +263,8 @@
           }
           refl.angVel = 0;
         } else if (state.drag.mode === 'move') {
-          const tx = G.clamp(pt.x + state.drag.offsetX, 155, 1110);
-          const ty = G.clamp(pt.y + state.drag.offsetY, 75, 515);
+          const tx = G.clamp(pt.x + state.drag.offsetX, 155, (state.worldW || 1280) - 165);
+          const ty = G.clamp(pt.y + state.drag.offsetY, 75, (state.worldH || 720) - 205);
           const circle = { x: tx, y: ty, radius: 44 };
           G.resolveCircleAgainstPolygons(circle, state.colliders);
           refl.targetX = circle.x;
@@ -300,7 +301,7 @@
     if (state.hovered && (state.hovered.type === 'reflector' || state.hovered.type === 'handle')) {
       targetRefl = state.hovered.reflector;
       state.selectedId = targetRefl.id;
-    } else if (state.selectedId === 'R1' || state.selectedId === 'R2') {
+    } else if (state.selectedId !== 'rig') {
       targetRefl = state.reflectors.find(function (r) { return r.id === state.selectedId; });
     }
 
@@ -328,10 +329,12 @@
       state.selectedId = 'R1';
     } else if (code === 'Digit2') {
       state.selectedId = 'R2';
+    } else if (code === 'Digit3' && state.reflectors.length >= 3) {
+      state.selectedId = 'R3';
     } else if (code === 'Digit0' || code === 'Escape') {
       state.selectedId = 'rig';
     } else if (code === 'Tab') {
-      const order = ['rig', 'R1', 'R2'];
+      const order = ['rig'].concat(state.reflectors.map(function (r) { return r.id; }));
       const next = (order.indexOf(state.selectedId) + 1) % order.length;
       state.selectedId = order[next];
     } else if (code === 'Space') {
@@ -361,6 +364,7 @@
     if (objRecText) objRecText.innerHTML = def.objectives[2];
 
     const l2Unlocked = state.maxUnlockedLevel >= 2;
+    const l3Unlocked = state.maxUnlockedLevel >= 3;
     if (btnLvl1) {
       btnLvl1.classList.toggle('active', state.levelId === 1);
     }
@@ -372,6 +376,15 @@
       btnLvl2.title = l2Unlocked
         ? 'Level 2: The Abyssal Arch'
         : 'Complete Level 1 to unlock Level 2';
+    }
+    if (btnLvl3) {
+      btnLvl3.classList.toggle('active', state.levelId === 3);
+      btnLvl3.classList.toggle('locked', !l3Unlocked);
+      btnLvl3.setAttribute('aria-disabled', l3Unlocked ? 'false' : 'true');
+      btnLvl3.textContent = l3Unlocked ? 'L3' : '\uD83D\uDD12 L3';
+      btnLvl3.title = l3Unlocked
+        ? 'Level 3: The Twin Basins (3 Reflectors, 2 Receivers)'
+        : 'Complete Level 2 to unlock Level 3';
     }
   }
 
@@ -419,6 +432,18 @@
     });
   }
 
+  if (btnLvl3) {
+    btnLvl3.addEventListener('click', function () {
+      if (state.maxUnlockedLevel >= 3) {
+        switchLevel(3);
+      } else {
+        btnLvl3.classList.remove('shake');
+        void btnLvl3.offsetWidth;
+        btnLvl3.classList.add('shake');
+      }
+    });
+  }
+
   btnReset.addEventListener('click', function () {
     countUpShown = false;
     N.resetSceneEntities(state);
@@ -437,6 +462,8 @@
     btnNextLevel.addEventListener('click', function () {
       if (state.levelId === 1) {
         switchLevel(2);
+      } else if (state.levelId === 2) {
+        switchLevel(3);
       } else {
         switchLevel(1);
       }
@@ -494,8 +521,11 @@
       state.autoAlignActive = false;
     }
 
+    const ww = state.worldW || 1280;
+    const wh = state.worldH || 720;
+
     const activeRefl =
-      state.selectedId === 'R1' || state.selectedId === 'R2'
+      state.selectedId !== 'rig'
         ? state.reflectors.find(function (r) { return r.id === state.selectedId; })
         : null;
 
@@ -517,8 +547,8 @@
     rig.y += rig.vy * dt;
 
     // Clamp inside visible abyssal canyon
-    rig.x = G.clamp(rig.x, 128, 1132);
-    rig.y = G.clamp(rig.y, 76, 560);
+    rig.x = G.clamp(rig.x, 128, ww - 148);
+    rig.y = G.clamp(rig.y, 76, wh - 160);
     G.resolveCircleAgainstPolygons(rig, state.colliders);
 
     rig.thrustDirX = rigMoveX;
@@ -581,30 +611,30 @@
         }
       }
 
-      r.x = G.clamp(r.x, 155, 1110);
-      r.y = G.clamp(r.y, 75, 515);
+      r.x = G.clamp(r.x, 155, ww - 170);
+      r.y = G.clamp(r.y, 75, wh - 205);
       const rc = { x: r.x, y: r.y, radius: 44 };
       G.resolveCircleAgainstPolygons(rc, state.colliders);
       r.x = rc.x;
       r.y = rc.y;
     }
 
-    // Soft separation so reflectors and rig never stack awkwardly on top of each other
-    if (state.reflectors.length >= 2) {
-      separateCirclePair(state.reflectors[0], state.reflectors[1], 118);
-    }
+    // Soft separation so all reflectors and rig never stack awkwardly
     for (let i = 0; i < state.reflectors.length; i++) {
+      for (let j = i + 1; j < state.reflectors.length; j++) {
+        separateCirclePair(state.reflectors[i], state.reflectors[j], 118);
+      }
       separateCirclePair(rig, state.reflectors[i], 86);
       const r = state.reflectors[i];
-      r.x = G.clamp(r.x, 155, 1110);
-      r.y = G.clamp(r.y, 75, 515);
+      r.x = G.clamp(r.x, 155, ww - 170);
+      r.y = G.clamp(r.y, 75, wh - 205);
       const rc = { x: r.x, y: r.y, radius: 44 };
       G.resolveCircleAgainstPolygons(rc, state.colliders);
       r.x = rc.x;
       r.y = rc.y;
     }
-    rig.x = G.clamp(rig.x, 128, 1132);
-    rig.y = G.clamp(rig.y, 76, 560);
+    rig.x = G.clamp(rig.x, 128, ww - 148);
+    rig.y = G.clamp(rig.y, 76, wh - 160);
     G.resolveCircleAgainstPolygons(rig, state.colliders);
 
     // 3. Smooth inertia-based keyboard rotation & tilting (Q/E, Z/C, [/])
@@ -723,13 +753,15 @@
       state.lightSparks.splice(0, state.lightSparks.length - 90);
     }
 
-    // 4. First Puzzle progression & Solar Receiver charging (requires BOTH R1 & R2)
-    const rec = state.receiver;
+    // 4. Multi-receiver Puzzle Progression & Solar Receiver charging
+    const receivers = state.receivers && state.receivers.length ? state.receivers : [state.receiver];
     const pz = state.puzzle;
+    const def = N.LEVELS[state.levelId] || N.LEVELS[1];
+    const reqRefls = def.requiredReflectors || 2;
     const reflCount = beam.reflectorsHit.size;
-    const validPuzzleHit = beam.hitsReceiver && reflCount >= 2;
-    rec.receiving = beam.hitsReceiver;
-    pz.needsBothWarning = beam.hitsReceiver && reflCount < 2;
+    const allRecsHit = beam.allReceiversHit;
+    const validPuzzleHit = allRecsHit && reflCount >= reqRefls;
+    pz.needsBothWarning = beam.hitsReceiver && (!allRecsHit || reflCount < reqRefls);
 
     if (!pz.solved) {
       pz.elapsed += dt;
@@ -738,47 +770,72 @@
       pz.celebrateFlash = Math.max(0, pz.celebrateFlash - dt);
     }
 
-    if (validPuzzleHit) {
-      rec.charge = G.clamp(rec.charge + 0.56 * dt, 0, 1);
-      if (!pz.solved) {
-        const fluxRate = 0.65 + (beam.deliveredFlux || 0.5) * 0.8;
-        pz.energyCollected = Math.min(
-          pz.energyTarget,
-          Math.max(pz.energyCollected, rec.charge * pz.energyTarget * (0.85 + 0.15 * fluxRate))
-        );
+    let avgCharge = 0;
+    for (let i = 0; i < receivers.length; i++) {
+      const rObj = receivers[i];
+      const hitInfo = beam.receiverHits && beam.receiverHits[rObj.id];
+      rObj.receiving = Boolean(hitInfo);
+
+      if (rObj.receiving && reflCount >= reqRefls) {
+        rObj.charge = G.clamp(rObj.charge + 0.54 * dt, 0, 1);
+      } else if (rObj.receiving && !pz.solved) {
+        rObj.charge = G.lerp(rObj.charge, 0.24, Math.min(1, dt * 4));
+      } else if (!pz.solved) {
+        rObj.charge = G.clamp(rObj.charge - 0.14 * dt, 0, 1);
       }
-      if (rec.charge >= 1 && !rec.completed) {
-        rec.completed = true;
-        pz.solved = true;
-        pz.solveTime = pz.elapsed;
-        pz.solvedFlux = beam.deliveredFlux || 0;
-        pz.energyCollected = Math.round(
-          pz.energyTarget * (0.75 + 0.45 * pz.solvedFlux)
-        );
-        const def = N.LEVELS[state.levelId] || N.LEVELS[1];
-        const speedBonus = Math.round(Math.max(0, def.parTime * 1.8 - pz.solveTime) * 18);
-        const fluxBonus = Math.round(pz.solvedFlux * 650);
-        pz.score = def.baseScore + fluxBonus + speedBonus;
-        pz.stars = pz.score >= def.baseScore + 780 ? 3 : pz.score >= def.baseScore + 460 ? 2 : 1;
+      rObj.petalAngle += dt * (rObj.receiving ? 1.4 : pz.solved ? 0.55 : 0.18);
+      if (pz.solved) rObj.completed = true;
+      avgCharge += rObj.charge;
+    }
+    avgCharge /= receivers.length;
 
-        if (state.levelId === 1 && state.maxUnlockedLevel < 2) {
-          state.maxUnlockedLevel = 2;
-          pz.justUnlockedLevel2 = true;
-          N.saveMaxUnlockedLevel(2);
-          syncLevelChrome();
-        }
+    if (!pz.solved && avgCharge > 0) {
+      const fluxRate = 0.65 + (beam.deliveredFlux || 0.5) * 0.8;
+      pz.energyCollected = Math.min(
+        pz.energyTarget,
+        Math.max(pz.energyCollected, avgCharge * pz.energyTarget * (0.85 + 0.15 * fluxRate))
+      );
+    }
 
-        pz.celebrateFlash = 1.6;
-        audio.playReceiverComplete();
-        state.sonarPulses.push({ x: rec.x, y: rec.y, r: 24, maxR: 780, alpha: 0.85 });
-        state.sonarPulses.push({ x: state.submarine.x, y: state.submarine.y - 24, r: 20, maxR: 640, alpha: 0.65 });
-        // Celebratory rising bioluminescent burst from the Solar Receiver!
-        for (let b = 0; b < 46; b++) {
+    if (validPuzzleHit && avgCharge >= 0.995 && !pz.solved) {
+      for (let i = 0; i < receivers.length; i++) {
+        receivers[i].charge = 1;
+        receivers[i].completed = true;
+      }
+      pz.solved = true;
+      pz.solveTime = pz.elapsed;
+      pz.solvedFlux = beam.deliveredFlux || 0;
+      pz.energyCollected = Math.round(
+        pz.energyTarget * (0.75 + 0.45 * pz.solvedFlux)
+      );
+      const speedBonus = Math.round(Math.max(0, def.parTime * 1.8 - pz.solveTime) * 18);
+      const fluxBonus = Math.round(pz.solvedFlux * 650);
+      pz.score = def.baseScore + fluxBonus + speedBonus;
+      pz.stars = pz.score >= def.baseScore + 780 ? 3 : pz.score >= def.baseScore + 460 ? 2 : 1;
+
+      if (state.levelId === 1 && state.maxUnlockedLevel < 2) {
+        state.maxUnlockedLevel = 2;
+        pz.justUnlockedLevel2 = true;
+        N.saveMaxUnlockedLevel(2);
+        syncLevelChrome();
+      } else if (state.levelId === 2 && state.maxUnlockedLevel < 3) {
+        state.maxUnlockedLevel = 3;
+        pz.justUnlockedLevel3 = true;
+        N.saveMaxUnlockedLevel(3);
+        syncLevelChrome();
+      }
+
+      pz.celebrateFlash = 1.6;
+      audio.playReceiverComplete();
+      for (let i = 0; i < receivers.length; i++) {
+        const rObj = receivers[i];
+        state.sonarPulses.push({ x: rObj.x, y: rObj.y, r: 24, maxR: 780, alpha: 0.85 });
+        for (let b = 0; b < 32; b++) {
           const ang = Math.random() * Math.PI * 2;
           const spd = 55 + Math.random() * 175;
           state.lightSparks.push({
-            x: rec.x,
-            y: rec.y,
+            x: rObj.x,
+            y: rObj.y,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd - 45,
             r: 1.8 + Math.random() * 3.2,
@@ -788,15 +845,10 @@
           });
         }
       }
-    } else if (pz.needsBothWarning && !rec.completed) {
-      // Tease up to 24% so the player clearly sees sunlight hitting, yet knows both mirrors are needed
-      rec.charge = G.lerp(rec.charge, 0.24, Math.min(1, dt * 4));
-    } else if (!rec.completed) {
-      rec.charge = G.clamp(rec.charge - 0.14 * dt, 0, 1);
+      state.sonarPulses.push({ x: state.submarine.x, y: state.submarine.y - 24, r: 20, maxR: 680, alpha: 0.65 });
     }
 
-    rec.petalAngle += dt * (rec.receiving ? 1.4 : rec.completed ? 0.55 : 0.18);
-    audio.updateCharge(rec.charge, rec.receiving);
+    audio.updateCharge(avgCharge, beam.hitsReceiver);
 
     // 5. Background Nautilus submarine gentle idle motion
     const sub = state.submarine;
@@ -854,7 +906,11 @@
   function syncHud() {
     const beam = state.beam;
     hudBounces.textContent = beam ? String(beam.bounceCount) : '0';
-    const pct = Math.round(state.receiver.charge * 100);
+    const allRecs = state.receivers && state.receivers.length ? state.receivers : [state.receiver];
+    let avgRecCharge = 0;
+    for (let i = 0; i < allRecs.length; i++) avgRecCharge += allRecs[i].charge;
+    avgRecCharge /= allRecs.length;
+    const pct = Math.round(avgRecCharge * 100);
     hudCharge.textContent = pct + '%';
     hudChargeBar.style.width = pct + '%';
     if (hudEnergy) {
@@ -865,7 +921,7 @@
 
     // Show exact tilt/aim angle in degrees for the active mechanism
     let activeRad = state.rig.aimAngle;
-    if (state.selectedId === 'R1' || state.selectedId === 'R2') {
+    if (state.selectedId !== 'rig') {
       const rf = state.reflectors.find(function (r) { return r.id === state.selectedId; });
       if (rf) activeRad = rf.angle;
     }
@@ -875,17 +931,24 @@
     // Sync live 3-step objective checklist
     const hasR1 = Boolean(beam && beam.reflectorsHit.has('R1'));
     const hasR2 = Boolean(beam && beam.reflectorsHit.has('R2'));
+    const hasR3 = Boolean(beam && beam.reflectorsHit.has('R3'));
     const pz = state.puzzle;
-    if (objR1) objR1.classList.toggle('done', hasR1 || pz.solved);
-    if (objR2) objR2.classList.toggle('done', (hasR1 && hasR2) || pz.solved);
-    if (objRec) objRec.classList.toggle('done', pz.solved);
+    if (state.levelId === 3) {
+      if (objR1) objR1.classList.toggle('done', (hasR1 && hasR2) || pz.solved);
+      if (objR2) objR2.classList.toggle('done', (hasR3 && beam && beam.receiverHits.S1) || pz.solved);
+      if (objRec) objRec.classList.toggle('done', pz.solved);
+    } else {
+      if (objR1) objR1.classList.toggle('done', hasR1 || pz.solved);
+      if (objR2) objR2.classList.toggle('done', (hasR1 && hasR2) || pz.solved);
+      if (objRec) objRec.classList.toggle('done', pz.solved);
+    }
 
     statusBanner.classList.remove('warn');
     if (pz.solved) {
       const def = N.LEVELS[state.levelId] || N.LEVELS[1];
       statusBanner.classList.add('visible');
       statusText.textContent =
-        beam && beam.hitsReceiver && beam.reflectorsHit.size >= 2
+        beam && beam.allReceiversHit
           ? 'SUNLIGHT LOCKED · ' + Math.round((beam.deliveredFlux || 0) * 100) + '% FLUX'
           : 'LEVEL ' + state.levelId + ' COMPLETE · CONDUIT ENERGIZED';
       if (completeBackdrop) completeBackdrop.classList.add('visible');
@@ -895,20 +958,26 @@
         if (pcTitle) pcTitle.textContent = def.title + ' Energized';
         if (pcSubtitle) {
           pcSubtitle.textContent =
-            state.levelId === 1
-              ? 'Sunlight locked through both reflectors into the Solar Receiver.'
-              : 'All abyssal trench conduits restored!';
+            state.levelId === 3
+              ? 'All 3 reflectors and both solar receivers restored across the trench!'
+              : 'Sunlight locked through all reflectors into the Solar Receiver.';
         }
         if (pcUnlock) {
-          pcUnlock.classList.toggle('visible', state.levelId === 1);
+          pcUnlock.classList.toggle('visible', state.levelId < 3);
           if (pcUnlockText) {
-            pcUnlockText.textContent = pz.justUnlockedLevel2
-              ? 'LEVEL 2 UNLOCKED: THE ABYSSAL ARCH'
-              : 'LEVEL 2 AVAILABLE: THE ABYSSAL ARCH';
+            if (state.levelId === 1) {
+              pcUnlockText.textContent = pz.justUnlockedLevel2
+                ? 'LEVEL 2 UNLOCKED: THE ABYSSAL ARCH'
+                : 'LEVEL 2 AVAILABLE: THE ABYSSAL ARCH';
+            } else if (state.levelId === 2) {
+              pcUnlockText.textContent = pz.justUnlockedLevel3
+                ? 'LEVEL 3 UNLOCKED: THE TWIN BASINS'
+                : 'LEVEL 3 AVAILABLE: THE TWIN BASINS';
+            }
           }
         }
         if (btnNextLevel) {
-          btnNextLevel.textContent = state.levelId === 1 ? 'Next Level \u2192' : 'Play Level 1';
+          btnNextLevel.textContent = state.levelId < 3 ? 'Next Level \u2192' : 'Play Level 1';
         }
         if (!countUpShown) {
           countUpShown = true;
@@ -918,14 +987,20 @@
       if (celebrationVignette) celebrationVignette.classList.add('visible');
     } else if (pz.needsBothWarning) {
       statusBanner.classList.add('visible', 'warn');
-      statusText.textContent = 'ROUTE SUNLIGHT THROUGH BOTH R1 & R2';
+      statusText.textContent =
+        state.levelId === 3
+          ? 'ALIGN R1, R2 & R3 TO POWER BOTH S1 & S2'
+          : 'ROUTE SUNLIGHT THROUGH BOTH R1 & R2';
       if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');
-    } else if (state.receiver.receiving) {
+    } else if (beam && beam.hitsReceiver) {
       statusBanner.classList.add('visible');
       const fluxPct = Math.round((beam.deliveredFlux || 0) * 100);
-      statusText.textContent = 'CHARGING SOLAR RECEIVER · ' + fluxPct + '% FLUX';
+      statusText.textContent =
+        state.levelId === 3
+          ? 'CHARGING ' + beam.receiversHitCount + '/2 RECEIVERS · ' + fluxPct + '% FLUX'
+          : 'CHARGING SOLAR RECEIVER · ' + fluxPct + '% FLUX';
       if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');

@@ -16,24 +16,26 @@
     ctx.closePath();
   }
 
-  function drawAbyssBackdrop(ctx, t) {
+  function drawAbyssBackdrop(ctx, t, worldW, worldH) {
+    const ww = worldW || W;
+    const wh = worldH || H;
     // Deep oceanic vertical gradient extending well beyond logical world bounds
-    const grad = ctx.createLinearGradient(0, -140, 0, H + 160);
+    const grad = ctx.createLinearGradient(0, -140, 0, wh + 180);
     grad.addColorStop(0.0, '#124b6b');
     grad.addColorStop(0.18, '#0c3652');
     grad.addColorStop(0.45, '#07223a');
     grad.addColorStop(0.76, '#041426');
     grad.addColorStop(1.0, '#020812');
     ctx.fillStyle = grad;
-    ctx.fillRect(-500, -300, W + 1000, H + 600);
+    ctx.fillRect(-500, -300, ww + 1000, wh + 600);
 
     // Subtle sunlit canyon aperture halo above the trench
-    const skyGlow = ctx.createRadialGradient(W * 0.42, -90, 40, W * 0.46, 80, 660);
+    const skyGlow = ctx.createRadialGradient(ww * 0.44, -90, 40, ww * 0.46, 90, ww * 0.56);
     skyGlow.addColorStop(0.0, 'rgba(130, 224, 245, 0.28)');
     skyGlow.addColorStop(0.35, 'rgba(48, 136, 172, 0.14)');
     skyGlow.addColorStop(1.0, 'rgba(6, 26, 46, 0)');
     ctx.fillStyle = skyGlow;
-    ctx.fillRect(-500, -300, W + 1000, H + 600);
+    ctx.fillRect(-500, -300, ww + 1000, wh + 600);
 
     // Animated caustic god-rays pouring down from surface opening
     ctx.save();
@@ -545,6 +547,32 @@
       ctx.fill();
       ctx.restore();
     }
+
+    // Subtle brass reflector pad markers on expanded multi-platform levels
+    if (state.reflectorPads && state.reflectorPads.length) {
+      for (let i = 0; i < state.reflectorPads.length; i++) {
+        const pad = state.reflectorPads[i];
+        ctx.save();
+        ctx.fillStyle = '#2d2318';
+        ctx.strokeStyle = 'rgba(242, 199, 119, 0.58)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(pad.x - 24, pad.y - 6, 48, 10, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(124, 244, 255, 0.55)';
+        ctx.beginPath();
+        ctx.arc(pad.x, pad.y - 1, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '700 9px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(242, 199, 119, 0.72)';
+        ctx.fillText(pad.label, pad.x, pad.y + 16);
+        ctx.restore();
+      }
+    }
   }
 
   function drawReflectorTethers(ctx, state) {
@@ -604,7 +632,8 @@
       const perpY = dirX;
 
       const bounced = s.bounceIndex > 0;
-      const energized = beam.hitsReceiver && i === beam.segments.length - 1;
+      const energized =
+        s.hitKind === 'receiver' || (beam.hitsReceiver && i === beam.segments.length - 1);
       const shimmer = 0.93 + 0.07 * Math.sin(t * 7.2 + i * 1.9);
       const s0 = (s.startStrength !== undefined ? s.startStrength : s.strength) * shimmer;
       const s1 = (s.endStrength !== undefined ? s.endStrength : s.strength) * shimmer;
@@ -615,14 +644,18 @@
       // and converges into the bioluminescent Solar Receiver
       const haloRGB = energized
         ? '46, 242, 194'
-        : bounced
-          ? '120, 228, 255'
-          : '255, 206, 108';
+        : s.branchKind === 'transmitted'
+          ? '255, 214, 118'
+          : bounced
+            ? '120, 228, 255'
+            : '255, 206, 108';
       const jacketRGB = energized
         ? '138, 255, 226'
-        : bounced
-          ? '216, 246, 255'
-          : '255, 234, 152';
+        : s.branchKind === 'transmitted'
+          ? '255, 240, 178'
+          : bounced
+            ? '216, 246, 255'
+            : '255, 234, 152';
 
       // 1. Wide tapered volumetric water-scatter shaft (linear Beer-Lambert gradient)
       const scatterGrad = ctx.createLinearGradient(s.x1, s.y1, s.x2, s.y2);
@@ -797,8 +830,9 @@
           ctx.arc(hx, hy, rFlare, 0, Math.PI * 2);
           ctx.fill();
 
-          // Expanding energy intake ring pulling sunlight into receiver core
-          const rec = state.receiver;
+          // Expanding energy intake ring pulling sunlight into the targeted receiver core
+          const allRecs = state.receivers && state.receivers.length ? state.receivers : [state.receiver];
+          const rec = allRecs.find(function (item) { return item.id === s.receiverId; }) || state.receiver;
           const ringPhase = (t * 1.4) % 1;
           ctx.strokeStyle = 'rgba(146, 255, 228, ' + ((1 - ringPhase) * 0.65).toFixed(3) + ')';
           ctx.lineWidth = 2;
@@ -894,7 +928,8 @@
       beamRefls &&
       ((r.id === 'R1' && !beamRefls.has('R1')) ||
         (r.id === 'R1' && beamRefls.has('R1') && !beamRefls.has('R2')) ||
-        (r.id === 'R2' && beamRefls.has('R1') && beamRefls.has('R2') && !state.receiver.receiving));
+        (r.id === 'R2' && beamRefls.has('R1') && beamRefls.has('R2') && !state.receivers[0].receiving) ||
+        (r.id === 'R3' && beamRefls.has('R3') && state.receivers[1] && !state.receivers[1].receiving));
 
     if (needsAttention) {
       const hp = 0.35 + 0.35 * Math.sin(state.time * 4.2);
@@ -972,11 +1007,17 @@
     ctx.fill();
     ctx.stroke();
 
-    // Glowing optical quartz mirror bar (double-sided reflective faces)
+    // Glowing optical quartz mirror bar (double-sided, or gold/cyan dichroic splitter!)
     const mirrorGrad = ctx.createLinearGradient(0, -6, 0, 6);
-    mirrorGrad.addColorStop(0.0, lit > 0.1 ? '#d8fbff' : '#9ee8f5');
-    mirrorGrad.addColorStop(0.5, lit > 0.1 ? '#7ef0ff' : '#4a98b0');
-    mirrorGrad.addColorStop(1.0, lit > 0.1 ? '#e2fcff' : '#9ee8f5');
+    if (r.splitter) {
+      mirrorGrad.addColorStop(0.0, lit > 0.1 ? '#fff1c2' : '#f2c777');
+      mirrorGrad.addColorStop(0.5, lit > 0.1 ? '#9efaff' : '#58cce6');
+      mirrorGrad.addColorStop(1.0, lit > 0.1 ? '#e2fcff' : '#9ee8f5');
+    } else {
+      mirrorGrad.addColorStop(0.0, lit > 0.1 ? '#d8fbff' : '#9ee8f5');
+      mirrorGrad.addColorStop(0.5, lit > 0.1 ? '#7ef0ff' : '#4a98b0');
+      mirrorGrad.addColorStop(1.0, lit > 0.1 ? '#e2fcff' : '#9ee8f5');
+    }
     ctx.fillStyle = mirrorGrad;
     ctx.beginPath();
     ctx.roundRect(-hl, -4.5, hl * 2, 9, 4);
@@ -1057,8 +1098,12 @@
     const showAngle = isSelected || isHovered || isRotating;
     const deg = ((r.angle * 180) / Math.PI);
     const normDeg = (((deg + 180) % 360) + 360) % 360 - 180;
-    const labelText = showAngle ? r.label + ' ' + normDeg.toFixed(1) + '\u00B0' : r.label;
-    const badgeW = showAngle ? 74 : 32;
+    const labelText = showAngle
+      ? r.label + (r.splitter ? ' SPLIT ' : ' ') + normDeg.toFixed(1) + '\u00B0'
+      : r.splitter
+        ? r.label + ' SPLIT'
+        : r.label;
+    const badgeW = showAngle ? (r.splitter ? 104 : 74) : (r.splitter ? 62 : 32);
     const badgeY = r.y - 30;
     ctx.fillStyle = isSelected ? 'rgba(10, 42, 62, 0.94)' : 'rgba(4, 18, 32, 0.8)';
     ctx.strokeStyle = isSelected ? '#7cf4ff' : 'rgba(242, 199, 119, 0.45)';
@@ -1072,8 +1117,8 @@
     ctx.restore();
   }
 
-  function drawSolarReceiver(ctx, state) {
-    const rec = state.receiver;
+  function drawSolarReceiver(ctx, state, receiverObj) {
+    const rec = receiverObj || state.receiver;
     const t = state.time;
     const charge = rec.charge;
     const energized = rec.receiving || rec.completed;
@@ -1238,7 +1283,7 @@
     ctx.font = '700 10px ui-monospace, Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = energized ? '#7cfce0' : '#f2c777';
-    ctx.fillText('SOLAR RECEIVER', 0, 82);
+    ctx.fillText(rec.label || 'SOLAR RECEIVER', 0, 82);
 
     ctx.restore();
   }
@@ -1465,23 +1510,27 @@
     ctx.fillRect(0, 0, viewW, viewH);
   }
 
-  function computeViewportTransform(viewW, viewH) {
-    // Fit the logical 1280×720 stage cleanly while abyssal backdrop bleeds edge-to-edge
-    const scale = Math.min(viewW / W, viewH / H);
-    const offsetX = (viewW - W * scale) * 0.5;
-    const offsetY = (viewH - H * scale) * 0.5;
+  function computeViewportTransform(viewW, viewH, worldW, worldH) {
+    const ww = worldW || W;
+    const wh = worldH || H;
+    // Fit the logical stage cleanly while abyssal backdrop bleeds edge-to-edge
+    const scale = Math.min(viewW / ww, viewH / wh);
+    const offsetX = (viewW - ww * scale) * 0.5;
+    const offsetY = (viewH - wh * scale) * 0.5;
     return { scale, offsetX, offsetY };
   }
 
   function renderScene(ctx, state, viewW, viewH) {
-    const xform = computeViewportTransform(viewW, viewH);
+    const ww = state.worldW || W;
+    const wh = state.worldH || H;
+    const xform = computeViewportTransform(viewW, viewH, ww, wh);
 
     ctx.save();
     ctx.translate(xform.offsetX, xform.offsetY);
     ctx.scale(xform.scale, xform.scale);
 
     // 1. Deep ocean background & surface caustic god-rays
-    drawAbyssBackdrop(ctx, state.time);
+    drawAbyssBackdrop(ctx, state.time, ww, wh);
 
     // 2. Distant parallax canyon silhouettes
     drawParallaxRidges(ctx, state.parallax);
@@ -1498,19 +1547,22 @@
     // 6. Stabilizing anchor cables for reflectors
     drawReflectorTethers(ctx, state);
 
-    // 7. Solid basalt trench walls, floor ridge & glowing power conduit
+    // 7. Solid basalt trench walls, floor ridge, platforms & glowing power conduit
     drawTrenchRocks(ctx, state);
 
     // 8. Expanding sonar ping waves
     drawSonarPulses(ctx, state.sonarPulses);
 
-    // 9. Exact ray-traced volumetric solar beam & bounce flares
+    // 9. Exact ray-traced volumetric solar beam & split branches
     drawSolarBeams(ctx, state);
 
-    // 10. Solar receiver pedestal & animated collector dome
-    drawSolarReceiver(ctx, state);
+    // 10. All Solar Receiver pedestals & animated collector domes
+    const receivers = state.receivers && state.receivers.length ? state.receivers : [state.receiver];
+    for (let i = 0; i < receivers.length; i++) {
+      drawSolarReceiver(ctx, state, receivers[i]);
+    }
 
-    // 11. Both brass-framed catoptric reflectors
+    // 11. All brass-framed catoptric reflectors (including dichroic splitter)
     for (let i = 0; i < state.reflectors.length; i++) {
       drawReflector(ctx, state, state.reflectors[i]);
     }

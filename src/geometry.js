@@ -193,51 +193,75 @@
     const limit = maxBounces || 8;
     const rig = state.rig;
     const start = getEmitterOrigin(rig);
-    let ox = start.x;
-    let oy = start.y;
-    let dx = Math.cos(rig.aimAngle);
-    let dy = Math.sin(rig.aimAngle);
+    const receivers =
+      state.receivers && state.receivers.length ? state.receivers : [state.receiver];
 
     const segments = [];
     const reflectorsHit = new Set();
-    let lastReflectorId = null;
-    let hitsReceiver = false;
-    let receiverHit = null;
-    let bounceCount = 0;
-    let strength = 1.0;
+    const receiverHits = {};
     let totalDistance = 0;
-    let beamHalfWidth = 4.5;
-    const WATER_ABSORPTION = 0.00038; // Subtle underwater Beer-Lambert attenuation
-    const DIVERGENCE_RATE = 0.014;    // Gentle volumetric shaft expansion through water
+    let bounceCount = 0;
+    let maxSegments = 16;
 
-    for (let step = 0; step <= limit; step++) {
+    const WATER_ABSORPTION = 0.00032; // Slightly gentler for expanded 1600×900 trench
+    const DIVERGENCE_RATE = 0.013;
+
+    // Queue supports branching beams when a ray strikes a dichroic beam-splitter reflector
+    const queue = [
+      {
+        ox: start.x,
+        oy: start.y,
+        dx: Math.cos(rig.aimAngle),
+        dy: Math.sin(rig.aimAngle),
+        bounceIndex: 0,
+        strength: 1.0,
+        beamHalfWidth: 4.5,
+        lastReflectorId: null,
+        branchKind: 'primary' // 'primary' | 'reflected' | 'transmitted'
+      }
+    ];
+
+    while (queue.length > 0 && segments.length < maxSegments) {
+      const ray = queue.shift();
+      if (ray.bounceIndex > limit || ray.strength < 0.14) continue;
+
+      let ox = ray.ox;
+      let oy = ray.oy;
+      let dx = ray.dx;
+      let dy = ray.dy;
+
       let nearest = null;
       let hitKind = 'void';
       let hitReflector = null;
+      let hitReceiver = null;
 
-      // Check reflectors (double-sided optical quartz)
+      // Check reflectors (double-sided optical quartz or dichroic beam-splitter)
       for (let i = 0; i < state.reflectors.length; i++) {
         const refl = state.reflectors[i];
-        if (refl.id === lastReflectorId) continue;
+        if (refl.id === ray.lastReflectorId) continue;
         const g = computeMirrorGeometry(refl);
         const hit = raySegmentIntersect(ox, oy, dx, dy, g.ax, g.ay, g.bx, g.by);
         if (hit && (!nearest || hit.t < nearest.t)) {
           nearest = hit;
           hitKind = 'reflector';
           hitReflector = refl;
+          hitReceiver = null;
         }
       }
 
-      // Check solar receiver dome
-      const rec = state.receiver;
-      const recHit = rayCircleIntersect(ox, oy, dx, dy, rec.x, rec.y, rec.hitRadius);
-      if (recHit && (!nearest || recHit.t < nearest.t)) {
-        nearest = recHit;
-        hitKind = 'receiver';
-        hitReflector = null;
+      // Check all solar receivers in the trench
+      for (let rIdx = 0; rIdx < receivers.length; rIdx++) {
+        const rec = receivers[rIdx];
+        const recHit = rayCircleIntersect(ox, oy, dx, dy, rec.x, rec.y, rec.hitRadius);
+        if (recHit && (!nearest || recHit.t < nearest.t)) {
+          nearest = recHit;
+          hitKind = 'receiver';
+          hitReflector = null;
+          hitReceiver = rec;
+        }
       }
 
-      // Check trench rock colliders
+      // Check trench rock walls, floors, arches & suspended platforms
       const polys = state.colliders;
       for (let p = 0; p < polys.length; p++) {
         const poly = polys[p];
@@ -249,17 +273,17 @@
             nearest = hit;
             hitKind = 'rock';
             hitReflector = null;
+            hitReceiver = null;
           }
         }
       }
 
       if (!nearest) {
-        // Extend beam far out into open abyss
-        const voidLen = 1800;
+        const voidLen = 2200;
         const ex = ox + dx * voidLen;
         const ey = oy + dy * voidLen;
-        const endStrength = Math.max(0.08, strength * Math.exp(-voidLen * WATER_ABSORPTION));
-        const endWidth = Math.min(34, beamHalfWidth + voidLen * DIVERGENCE_RATE);
+        const endStrength = Math.max(0.08, ray.strength * Math.exp(-voidLen * WATER_ABSORPTION));
+        const endWidth = Math.min(34, ray.beamHalfWidth + voidLen * DIVERGENCE_RATE);
         segments.push({
           x1: ox,
           y1: oy,
@@ -270,30 +294,31 @@
           nx: -dx,
           ny: -dy,
           length: voidLen,
-          bounceIndex: bounceCount,
+          bounceIndex: ray.bounceIndex,
+          branchKind: ray.branchKind,
           hitKind: 'void',
           reflectorId: null,
-          startStrength: strength,
+          receiverId: null,
+          startStrength: ray.strength,
           endStrength,
-          strength: (strength + endStrength) * 0.5,
-          startWidth: beamHalfWidth,
+          strength: (ray.strength + endStrength) * 0.5,
+          startWidth: ray.beamHalfWidth,
           endWidth,
           incidenceRad: 0,
+          incidenceDeg: 0,
           mirrorAngle: null,
           inDirX: dx,
           inDirY: dy,
           outDirX: dx,
           outDirY: dy
         });
-        break;
+        continue;
       }
 
       const segLen = nearest.t;
       totalDistance += segLen;
-      const endStrength = Math.max(0.28, strength * Math.exp(-segLen * WATER_ABSORPTION));
-      const endWidth = Math.min(26, beamHalfWidth + segLen * DIVERGENCE_RATE);
-
-      // Exact angle of incidence between reversed incoming ray and surface normal
+      const endStrength = Math.max(0.26, ray.strength * Math.exp(-segLen * WATER_ABSORPTION));
+      const endWidth = Math.min(26, ray.beamHalfWidth + segLen * DIVERGENCE_RATE);
       const cosInc = clamp(-(dx * nearest.nx + dy * nearest.ny), 0, 1);
       const incidenceRad = Math.acos(cosInc);
 
@@ -307,13 +332,16 @@
         nx: nearest.nx,
         ny: nearest.ny,
         length: segLen,
-        bounceIndex: bounceCount,
+        bounceIndex: ray.bounceIndex,
+        branchKind: ray.branchKind,
         hitKind,
         reflectorId: hitReflector ? hitReflector.id : null,
-        startStrength: strength,
+        receiverId: hitReceiver ? hitReceiver.id : null,
+        isSplitterHit: Boolean(hitReflector && hitReflector.splitter),
+        startStrength: ray.strength,
         endStrength,
-        strength: (strength + endStrength) * 0.5,
-        startWidth: beamHalfWidth,
+        strength: (ray.strength + endStrength) * 0.5,
+        startWidth: ray.beamHalfWidth,
         endWidth,
         incidenceRad,
         incidenceDeg: (incidenceRad * 180) / Math.PI,
@@ -325,51 +353,98 @@
       };
 
       if (hitKind === 'reflector') {
-        bounceCount += 1;
         reflectorsHit.add(hitReflector.id);
         const reflDir = reflectVector(dx, dy, nearest.nx, nearest.ny);
         seg.outDirX = reflDir.x;
         seg.outDirY = reflDir.y;
         segments.push(seg);
 
-        // Schlick-inspired Fresnel bonus: shallow grazing bounces keep slightly more energy
+        const nextBounce = ray.bounceIndex + 1;
+        bounceCount = Math.max(bounceCount, nextBounce);
+
         const grazing = Math.pow(1 - cosInc, 3);
         const reflectance = clamp(0.91 + 0.06 * grazing, 0.88, 0.97);
-        ox = nearest.x + reflDir.x * 1.2;
-        oy = nearest.y + reflDir.y * 1.2;
-        dx = reflDir.x;
-        dy = reflDir.y;
-        lastReflectorId = hitReflector.id;
-        strength = Math.max(0.45, endStrength * reflectance);
-        // Quartz mirror slightly tightens the beam core after reflection
-        beamHalfWidth = clamp(endWidth * 0.62, 4.0, 9.5);
+        const nextWidth = clamp(endWidth * 0.62, 4.0, 9.5);
+
+        if (hitReflector.splitter) {
+          // Half-silvered dichroic splitter sends ~68% strength reflected AND ~68% transmitted
+          // (slightly boosted so both underwater branches read crisply and charge evenly!)
+          const splitStrength = Math.max(0.42, endStrength * 0.72);
+          queue.push({
+            ox: nearest.x + reflDir.x * 1.4,
+            oy: nearest.y + reflDir.y * 1.4,
+            dx: reflDir.x,
+            dy: reflDir.y,
+            bounceIndex: nextBounce,
+            strength: splitStrength,
+            beamHalfWidth: nextWidth,
+            lastReflectorId: hitReflector.id,
+            branchKind: 'reflected'
+          });
+          queue.push({
+            ox: nearest.x + dx * 2.2,
+            oy: nearest.y + dy * 2.2,
+            dx,
+            dy,
+            bounceIndex: nextBounce,
+            strength: splitStrength,
+            beamHalfWidth: nextWidth * 0.96,
+            lastReflectorId: hitReflector.id,
+            branchKind: 'transmitted'
+          });
+        } else {
+          queue.push({
+            ox: nearest.x + reflDir.x * 1.2,
+            oy: nearest.y + reflDir.y * 1.2,
+            dx: reflDir.x,
+            dy: reflDir.y,
+            bounceIndex: nextBounce,
+            strength: Math.max(0.45, endStrength * reflectance),
+            beamHalfWidth: nextWidth,
+            lastReflectorId: hitReflector.id,
+            branchKind: ray.branchKind === 'transmitted' ? 'transmitted' : 'reflected'
+          });
+        }
       } else if (hitKind === 'receiver') {
         segments.push(seg);
-        hitsReceiver = true;
-        receiverHit = {
-          x: nearest.x,
-          y: nearest.y,
-          nx: nearest.nx,
-          ny: nearest.ny,
-          bounces: bounceCount,
-          flux: endStrength
-        };
-        break;
+        const rid = hitReceiver.id || 'S1';
+        const prev = receiverHits[rid];
+        if (!prev || endStrength > prev.flux) {
+          receiverHits[rid] = {
+            id: rid,
+            x: nearest.x,
+            y: nearest.y,
+            nx: nearest.nx,
+            ny: nearest.ny,
+            bounces: ray.bounceIndex,
+            flux: endStrength
+          };
+        }
       } else {
         segments.push(seg);
-        // Stopped by basalt wall / rock shelf
-        break;
       }
+    }
+
+    const hitKeys = Object.keys(receiverHits);
+    const receiversHitCount = hitKeys.length;
+    const allReceiversHit = receiversHitCount >= receivers.length;
+    const primaryHit = receiverHits[receivers[0].id || 'S1'] || (hitKeys.length ? receiverHits[hitKeys[0]] : null);
+    let totalFlux = 0;
+    for (let i = 0; i < hitKeys.length; i++) {
+      totalFlux += receiverHits[hitKeys[i]].flux;
     }
 
     return {
       segments,
-      hitsReceiver,
-      receiverHit,
+      hitsReceiver: receiversHitCount > 0,
+      allReceiversHit,
+      receiversHitCount,
+      receiverHits,
+      receiverHit: primaryHit,
       bounceCount,
       reflectorsHit,
       totalDistance,
-      deliveredFlux: receiverHit ? receiverHit.flux : 0
+      deliveredFlux: hitKeys.length ? totalFlux / hitKeys.length : 0
     };
   }
 
