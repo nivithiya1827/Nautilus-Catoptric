@@ -32,8 +32,8 @@
       { x: 1152, y: 95 }
     ];
 
-    if (levelId === 3) {
-      // Level 3: "The Twin Basins" — Expanded 1600×900 multi-platform abyssal trench
+    if (levelId === 3 || levelId === 4) {
+      // Level 3 & Level 4: Expanded 1600×900 multi-platform abyssal trench
       // featuring 3 reflectors (R2 is a dichroic 50/50 beam-splitter!) and 2 solar receivers!
       const lWall = [
         { x: -180, y: -140 },
@@ -192,7 +192,7 @@
   }
 
   function buildKelpStrands(levelId) {
-    const anchors = levelId === 3
+    const anchors = levelId >= 3
       ? [
           { x: 176, y: 730, h: 112, count: 6 },
           { x: 214, y: 732, h: 80, count: 5 },
@@ -257,7 +257,7 @@
   }
 
   function createConduitPath(levelId) {
-    if (levelId === 3) {
+    if (levelId >= 3) {
       return [
         { x: 1326, y: 720 },
         { x: 1235, y: 728 },
@@ -356,6 +356,26 @@
         'Keep flux &ge; <strong>36%</strong> on <strong>S1</strong> &amp; <strong>S2</strong>',
         'Lock &ge; <strong>40%</strong> battery reserve'
       ]
+    },
+    4: {
+      id: 4,
+      title: 'The Hadal Trinity',
+      eyebrow: 'LEVEL 4 · 6,420 M',
+      difficulty: 'MASTER',
+      minBatteryPct: 35,
+      worldW: 1600,
+      worldH: 900,
+      baseScore: 3200,
+      parTime: 58,
+      energyTarget: 2600,
+      requiredReflectors: 3,
+      minFlux: 0.25, // 3-way split across R2 & R3 shares sunlight across S1, S2 & S3
+      strategicBattery: true,
+      objectives: [
+        'Route <strong>R1</strong> &rarr; <strong>R2&#8858;</strong> &rarr; <strong>R3&#8858;</strong>',
+        'Activate all 3: <strong>S1</strong>, <strong>S2</strong> &amp; <strong>S3</strong>',
+        'Lock &ge; <strong>35%</strong> battery reserve'
+      ]
     }
   };
 
@@ -363,6 +383,7 @@
     { id: 'first_light', icon: '\u2728', title: 'First Light', desc: 'Complete Level 1: The Trench Gate' },
     { id: 'arch_navigator', icon: '\u2693', title: 'Arch Navigator', desc: 'Complete Level 2 & unlock Level 3' },
     { id: 'twin_master', icon: '\u2600', title: 'Twin Basins Master', desc: 'Energize both receivers in Level 3' },
+    { id: 'hadal_trinity', icon: '\u2726', title: 'Hadal Trinity', desc: 'Activate all 3 Solar Receivers in Level 4' },
     { id: 'energy_saver', icon: '\u26A1', title: 'Energy Saver', desc: 'Finish any level with \u2265 75% battery reserve' },
     { id: 'speed_diver', icon: '\u23F1', title: 'Speed Diver', desc: 'Finish any level under par time' }
   ];
@@ -384,6 +405,165 @@
   }
 
   function createDefaultEntities(levelId) {
+    if (levelId === 4) {
+      // Level 4: "The Hadal Trinity" — 3 interconnected reflectors (R2 & R3 are BOTH dichroic splitters!)
+      // powering 3 Solar Receivers simultaneously (S1, S2 & wall-mounted S3)!
+      const rigPos = { x: 185, y: 620 };
+      const r1Pos = { x: 435, y: 310 };
+      const r2Pos = { x: 835, y: 310 };
+      const r3Pos = { x: 1215, y: 310 };
+      const s1Pos = { x: 815, y: 650 };
+      const s2Pos = { x: 1185, y: 650 };
+      const s3Pos = { x: 1430, y: 310 };
+
+      const aimToR1 = Math.atan2(r1Pos.y - (rigPos.y - 4), r1Pos.x - rigPos.x);
+      const idealR1 = G.idealMirrorAngle({ x: rigPos.x, y: rigPos.y - 4 }, r1Pos, r2Pos);
+      const idealR2 = G.idealMirrorAngle(r1Pos, r2Pos, s1Pos);
+      const idealR3 = G.idealMirrorAngle(r2Pos, r3Pos, s2Pos);
+
+      const receivers = [
+        {
+          id: 'S1',
+          label: 'RECEIVER S1',
+          x: s1Pos.x,
+          y: s1Pos.y,
+          hitRadius: 34,
+          charge: 0,
+          receiving: false,
+          completed: false,
+          petalAngle: 0,
+          glowPulse: 0,
+          pedestalY: 722,
+          wallMount: false,
+          wallMountX: 0
+        },
+        {
+          id: 'S2',
+          label: 'RECEIVER S2',
+          x: s2Pos.x,
+          y: s2Pos.y,
+          hitRadius: 34,
+          charge: 0,
+          receiving: false,
+          completed: false,
+          petalAngle: 1.0,
+          glowPulse: 0,
+          pedestalY: 728,
+          wallMount: false,
+          wallMountX: 0
+        },
+        {
+          id: 'S3',
+          label: 'RECEIVER S3',
+          x: s3Pos.x,
+          y: s3Pos.y,
+          hitRadius: 34,
+          charge: 0,
+          receiving: false,
+          completed: false,
+          petalAngle: 2.1,
+          glowPulse: 0,
+          pedestalY: 728,
+          wallMount: true,
+          wallMountX: 1512
+        }
+      ];
+
+      return {
+        rig: {
+          x: rigPos.x,
+          y: rigPos.y,
+          vx: 0,
+          vy: 0,
+          radius: 28,
+          aimAngle: aimToR1,
+          targetAimAngle: aimToR1,
+          angVel: 0,
+          tilt: 0,
+          thrustDirX: 0,
+          thrustDirY: 0,
+          bobPhase: 0,
+          propPhase: 0
+        },
+        reflectors: [
+          {
+            id: 'R1',
+            label: 'R1',
+            x: r1Pos.x,
+            y: r1Pos.y,
+            targetX: r1Pos.x,
+            targetY: r1Pos.y,
+            vx: 0,
+            vy: 0,
+            angle: idealR1 - 0.09,
+            targetAngle: idealR1 - 0.09,
+            angVel: 0,
+            halfLength: 56,
+            handleDist: 72,
+            splitter: false,
+            hitGlow: 0,
+            hitPoint: null,
+            anchorX: 520,
+            anchorY: 448,
+            thrustDirX: 0,
+            thrustDirY: 0
+          },
+          {
+            id: 'R2',
+            label: 'R2',
+            x: r2Pos.x,
+            y: r2Pos.y,
+            targetX: r2Pos.x,
+            targetY: r2Pos.y,
+            vx: 0,
+            vy: 0,
+            angle: idealR2 + 0.14,
+            targetAngle: idealR2 + 0.14,
+            angVel: 0,
+            halfLength: 58,
+            handleDist: 74,
+            splitter: true,
+            hitGlow: 0,
+            hitPoint: null,
+            anchorX: 938,
+            anchorY: 722,
+            thrustDirX: 0,
+            thrustDirY: 0
+          },
+          {
+            id: 'R3',
+            label: 'R3',
+            x: r3Pos.x,
+            y: r3Pos.y,
+            targetX: r3Pos.x,
+            targetY: r3Pos.y,
+            vx: 0,
+            vy: 0,
+            angle: idealR3 - 0.16,
+            targetAngle: idealR3 - 0.16,
+            angVel: 0,
+            halfLength: 58,
+            handleDist: 74,
+            splitter: true,
+            hitGlow: 0,
+            hitPoint: null,
+            anchorX: 1245,
+            anchorY: 728,
+            thrustDirX: 0,
+            thrustDirY: 0
+          }
+        ],
+        receiver: receivers[0],
+        receivers,
+        reflectorPads: [
+          { x: 520, y: 448, label: 'P1' },
+          { x: 690, y: 540, label: 'P2' },
+          { x: 1090, y: 446, label: 'P3' },
+          { x: 1145, y: 660, label: 'P4' }
+        ]
+      };
+    }
+
     if (levelId === 3) {
       const rigPos = { x: 210, y: 605 };
       const r1Pos = { x: 465, y: 290 };
@@ -623,7 +803,7 @@
 
   function createDepthZones(levelId) {
     // Crushing abyssal depth gradients that telegraph BEFORE sweeping active!
-    if (levelId === 3) {
+    if (levelId >= 3) {
       return [
         {
           id: 'DZ1',
@@ -731,6 +911,13 @@
   }
 
   function createMovingObstacles(levelId) {
+    if (levelId === 4) {
+      return [
+        { id: 'OB1', label: 'SHUTTER A', x: 635, y: 270, baseX: 635, baseY: 270, w: 26, h: 90, ampX: 0, ampY: 114, speed: 0.62, phase: 0.0, blocking: false },
+        { id: 'OB2', label: 'SHUTTER B', x: 1025, y: 275, baseX: 1025, baseY: 275, w: 26, h: 88, ampX: 0, ampY: 112, speed: 0.68, phase: 2.2, blocking: false },
+        { id: 'OB3', label: 'SHUTTER C', x: 1326, y: 310, baseX: 1326, baseY: 310, w: 24, h: 82, ampX: 0, ampY: 96, speed: 0.72, phase: 4.3, blocking: false }
+      ];
+    }
     // Opaque riveted ballast shutters that drift across reflection lanes
     // requiring players to time shots or adjust reflector positions/angles!
     if (levelId === 3) {
@@ -843,7 +1030,7 @@
   function loadMaxUnlockedLevel() {
     try {
       const saved = parseInt(global.localStorage.getItem('nautilus_catoptric_progress_v1') || '1', 10);
-      return saved >= 3 ? 3 : saved >= 2 ? 2 : 1;
+      return saved >= 4 ? 4 : saved >= 3 ? 3 : saved >= 2 ? 2 : 1;
     } catch (err) {
       return 1;
     }
@@ -856,7 +1043,7 @@
   }
 
   function createInitialState(levelId) {
-    const activeLevel = levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const activeLevel = levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
     const def = LEVELS[activeLevel] || LEVELS[1];
     const trench = buildTrenchGeometry(activeLevel);
     const entities = createDefaultEntities(activeLevel);
@@ -887,11 +1074,11 @@
             { x: 824, y: 582, radius: 12, phase: 2.1 }
           ],
       submarine: {
-        baseX: activeLevel === 3 ? 802 : 642,
-        baseY: activeLevel === 3 ? 582 : activeLevel === 2 ? 342 : 318,
-        x: activeLevel === 3 ? 802 : 642,
-        y: activeLevel === 3 ? 582 : activeLevel === 2 ? 342 : 318,
-        scale: activeLevel === 3 ? 1.05 : activeLevel === 2 ? 0.84 : 0.96,
+        baseX: activeLevel >= 3 ? 802 : 642,
+        baseY: activeLevel >= 3 ? 582 : activeLevel === 2 ? 342 : 318,
+        x: activeLevel >= 3 ? 802 : 642,
+        y: activeLevel >= 3 ? 582 : activeLevel === 2 ? 342 : 318,
+        scale: activeLevel >= 3 ? 1.05 : activeLevel === 2 ? 0.84 : 0.96,
         propPhase: 0,
         sonarAngle: 0,
         beaconPower: 0
@@ -938,7 +1125,7 @@
   }
 
   function loadLevel(state, levelId) {
-    const nextId = levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const nextId = levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
     const def = LEVELS[nextId] || LEVELS[1];
     const trench = buildTrenchGeometry(nextId);
     const fresh = createDefaultEntities(nextId);
@@ -955,7 +1142,7 @@
     state.movingObstacles = createMovingObstacles(nextId);
     state.depthHazardActive = false;
     state.depthHazardState = 'clear';
-    state.vents = nextId === 3
+    state.vents = nextId >= 3
       ? [
           { x: 675, y: 660, radius: 14, phase: 0.5 },
           { x: 1145, y: 676, radius: 13, phase: 1.9 }
@@ -964,11 +1151,11 @@
           { x: 492, y: 545, radius: 14, phase: 0.4 },
           { x: 824, y: 582, radius: 12, phase: 2.1 }
         ];
-    state.submarine.baseX = nextId === 3 ? 802 : 642;
-    state.submarine.baseY = nextId === 3 ? 582 : nextId === 2 ? 342 : 318;
+    state.submarine.baseX = nextId >= 3 ? 802 : 642;
+    state.submarine.baseY = nextId >= 3 ? 582 : nextId === 2 ? 342 : 318;
     state.submarine.x = state.submarine.baseX;
     state.submarine.y = state.submarine.baseY;
-    state.submarine.scale = nextId === 3 ? 1.05 : nextId === 2 ? 0.84 : 0.96;
+    state.submarine.scale = nextId >= 3 ? 1.05 : nextId === 2 ? 0.84 : 0.96;
     state.rig = fresh.rig;
     state.reflectors = fresh.reflectors;
     state.receiver = receivers[0];

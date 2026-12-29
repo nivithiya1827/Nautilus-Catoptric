@@ -14,6 +14,7 @@
   const btnLvl1 = document.getElementById('btn-lvl-1');
   const btnLvl2 = document.getElementById('btn-lvl-2');
   const btnLvl3 = document.getElementById('btn-lvl-3');
+  const btnLvl4 = document.getElementById('btn-lvl-4');
   const hudBounces = document.getElementById('hud-bounces');
   const hudCharge = document.getElementById('hud-charge');
   const hudChargeBar = document.getElementById('hud-charge-bar');
@@ -704,6 +705,7 @@
 
     const l2Unlocked = state.maxUnlockedLevel >= 2;
     const l3Unlocked = state.maxUnlockedLevel >= 3;
+    const l4Unlocked = state.maxUnlockedLevel >= 4;
     if (btnLvl1) {
       btnLvl1.classList.toggle('active', state.levelId === 1);
     }
@@ -724,6 +726,15 @@
       btnLvl3.title = l3Unlocked
         ? 'Level 3: The Twin Basins (3 Reflectors, 2 Receivers)'
         : 'Complete Level 2 to unlock Level 3';
+    }
+    if (btnLvl4) {
+      btnLvl4.classList.toggle('active', state.levelId === 4);
+      btnLvl4.classList.toggle('locked', !l4Unlocked);
+      btnLvl4.setAttribute('aria-disabled', l4Unlocked ? 'false' : 'true');
+      btnLvl4.textContent = l4Unlocked ? 'L4' : '\uD83D\uDD12 L4';
+      btnLvl4.title = l4Unlocked
+        ? 'Level 4: The Hadal Trinity (3 Reflectors, 3 Receivers)'
+        : 'Complete Level 3 to unlock Level 4';
     }
   }
 
@@ -783,6 +794,18 @@
     });
   }
 
+  if (btnLvl4) {
+    btnLvl4.addEventListener('click', function () {
+      if (state.maxUnlockedLevel >= 4) {
+        switchLevel(4);
+      } else {
+        btnLvl4.classList.remove('shake');
+        void btnLvl4.offsetWidth;
+        btnLvl4.classList.add('shake');
+      }
+    });
+  }
+
   btnReset.addEventListener('click', function () {
     countUpShown = false;
     N.resetSceneEntities(state);
@@ -803,6 +826,8 @@
         switchLevel(2);
       } else if (state.levelId === 2) {
         switchLevel(3);
+      } else if (state.levelId === 3) {
+        switchLevel(4);
       } else {
         switchLevel(1);
       }
@@ -1286,6 +1311,7 @@
       if (state.levelId === 1) grantAch('first_light');
       if (state.levelId === 2) grantAch('arch_navigator');
       if (state.levelId === 3) grantAch('twin_master');
+      if (state.levelId === 4) grantAch('hadal_trinity');
       if (reservePct >= 75) grantAch('energy_saver');
       if (pz.solveTime <= def.parTime) grantAch('speed_diver');
       pz.newlyEarnedAchievements = newlyEarned;
@@ -1303,6 +1329,11 @@
         state.maxUnlockedLevel = 3;
         pz.justUnlockedLevel3 = true;
         N.saveMaxUnlockedLevel(3);
+        syncLevelChrome();
+      } else if (state.levelId === 3 && state.maxUnlockedLevel < 4) {
+        state.maxUnlockedLevel = 4;
+        pz.justUnlockedLevel4 = true;
+        N.saveMaxUnlockedLevel(4);
         syncLevelChrome();
       }
 
@@ -1568,7 +1599,23 @@
       const hitR3 = beam.reflectorsHit.has('R3');
       const hitS1 = Boolean(beam.receiverHits && beam.receiverHits.S1);
       const hitS2 = Boolean(beam.receiverHits && beam.receiverHits.S2);
-      if (state.levelId === 3) {
+      const hitS3 = Boolean(beam.receiverHits && beam.receiverHits.S3);
+      if (state.levelId === 4) {
+        beamChainEl.innerHTML =
+          '<span class="chain-node lit">RIG</span>' +
+          '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR1 ? 'lit' : '') + '">R1</span>' +
+          '<span class="chain-arrow ' + (hitR2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR2 ? 'lit' : '') + '">R2\u229A</span>' +
+          '<span class="chain-arrow ' + (hitS1 || hitR3 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS1 ? 'lit' : '') + '">S1</span>' +
+          '<span class="chain-arrow ' + (hitR3 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node ' + (hitR3 ? 'lit' : '') + '">R3\u229A</span>' +
+          '<span class="chain-arrow ' + (hitS2 || hitS3 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS2 ? 'lit' : '') + '">S2</span>' +
+          '<span class="chain-arrow ' + (hitS3 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node rec ' + (hitS3 ? 'lit' : '') + '">S3</span>';
+      } else if (state.levelId === 3) {
         beamChainEl.innerHTML =
           '<span class="chain-node lit">RIG</span>' +
           '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
@@ -1598,7 +1645,14 @@
     const hasR2 = Boolean(beam && beam.reflectorsHit.has('R2'));
     const hasR3 = Boolean(beam && beam.reflectorsHit.has('R3'));
     const pz = state.puzzle;
-    if (state.levelId === 3) {
+    if (state.levelId === 4) {
+      const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
+      const hitS2 = Boolean(beam && beam.receiverHits && beam.receiverHits.S2);
+      const hitS3 = Boolean(beam && beam.receiverHits && beam.receiverHits.S3);
+      if (objR1) objR1.classList.toggle('done', (hasR1 && hasR2 && hasR3) || pz.solved);
+      if (objR2) objR2.classList.toggle('done', (hitS1 && hitS2 && hitS3) || pz.solved);
+      if (objRec) objRec.classList.toggle('done', pz.solved);
+    } else if (state.levelId === 3) {
       if (objR1) objR1.classList.toggle('done', (hasR1 && hasR2) || pz.solved);
       if (objR2) objR2.classList.toggle('done', (hasR3 && beam && beam.receiverHits.S1) || pz.solved);
       if (objRec) objRec.classList.toggle('done', pz.solved);
@@ -1626,12 +1680,14 @@
         if (pcTitle) pcTitle.textContent = def.title + ' Energized';
         if (pcSubtitle) {
           pcSubtitle.textContent =
-            state.levelId === 3
-              ? 'All 3 reflectors and both solar receivers restored across the trench!'
-              : 'Sunlight locked through all reflectors into the Solar Receiver.';
+            state.levelId === 4
+              ? 'All 3 interconnected reflectors and all 3 solar receivers ignited!'
+              : state.levelId === 3
+                ? 'All 3 reflectors and both solar receivers restored across the trench!'
+                : 'Sunlight locked through all reflectors into the Solar Receiver.';
         }
         if (pcUnlock) {
-          pcUnlock.classList.toggle('visible', state.levelId < 3);
+          pcUnlock.classList.toggle('visible', state.levelId < 4);
           if (pcUnlockText) {
             if (state.levelId === 1) {
               pcUnlockText.textContent = pz.justUnlockedLevel2
@@ -1641,11 +1697,15 @@
               pcUnlockText.textContent = pz.justUnlockedLevel3
                 ? 'LEVEL 3 UNLOCKED: THE TWIN BASINS'
                 : 'LEVEL 3 AVAILABLE: THE TWIN BASINS';
+            } else if (state.levelId === 3) {
+              pcUnlockText.textContent = pz.justUnlockedLevel4
+                ? 'LEVEL 4 UNLOCKED: THE HADAL TRINITY'
+                : 'LEVEL 4 AVAILABLE: THE HADAL TRINITY';
             }
           }
         }
         if (btnNextLevel) {
-          btnNextLevel.textContent = state.levelId < 3 ? 'Next Level \u2192' : 'Play Level 1';
+          btnNextLevel.textContent = state.levelId < 4 ? 'Next Level \u2192' : 'Play Level 1';
         }
         if (pcReserve) {
           pcReserve.textContent = (pz.solvedReservePct !== undefined ? pz.solvedReservePct : Math.round((totalBattery() / 200) * 100)) + '%';
