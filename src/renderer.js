@@ -718,7 +718,40 @@
       ctx.fill();
     }
 
-    // Rotate local frame to mirror tangent
+    // Faint reflective normal guide ticks when actively tilting or selected
+    if (isSelected || isRotating) {
+      const nAlpha = isRotating ? 0.62 : 0.34;
+      ctx.save();
+      ctx.rotate(r.angle);
+      ctx.strokeStyle = 'rgba(130, 232, 255, ' + nAlpha + ')';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, -34);
+      ctx.moveTo(0, 14);
+      ctx.lineTo(0, 34);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // Subtle stabilizer thruster glow when moving reflector via keyboard
+    const rThrust = Math.hypot(r.thrustDirX || 0, r.thrustDirY || 0);
+    if (rThrust > 0.1) {
+      const tg = ctx.createRadialGradient(
+        -r.thrustDirX * 16, -r.thrustDirY * 16, 2,
+        -r.thrustDirX * 26, -r.thrustDirY * 26, 24
+      );
+      tg.addColorStop(0, 'rgba(124, 244, 255, 0.52)');
+      tg.addColorStop(1, 'rgba(40, 180, 220, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(-r.thrustDirX * 22, -r.thrustDirY * 22, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rotate local frame to exact optical mirror tangent so beam stays pixel-accurate
     ctx.rotate(r.angle);
 
     // Outer articulated brass frame housing
@@ -755,21 +788,37 @@
     ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Brass end caps
+    // Brass end caps (also draggable to tilt smoothly!)
     const caps = [-hl - 4, hl + 4];
     for (let i = 0; i < caps.length; i++) {
-      ctx.fillStyle = '#c88c3c';
+      ctx.fillStyle = isHandleHovered || isRotating ? '#ffe09c' : '#c88c3c';
       ctx.beginPath();
-      ctx.arc(caps[i], 0, 5.2, 0, Math.PI * 2);
+      ctx.arc(caps[i], 0, 5.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#2d1f12';
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
 
-    // Rotation knob stem & brass handle (easy grab target!)
+    // Secondary opposite brass tilt grip knob for balanced two-sided mouse control
     const hDist = r.handleDist;
-    ctx.strokeStyle = isHandleHovered || isRotating ? '#ffe09c' : 'rgba(242, 199, 119, 0.72)';
+    ctx.strokeStyle = isHandleHovered || isRotating ? '#ffe09c' : 'rgba(242, 199, 119, 0.5)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-hl - 6, 0);
+    ctx.lineTo(-hDist + 6, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = isHandleHovered || isRotating ? '#ffe2a0' : '#a8742f';
+    ctx.strokeStyle = '#1b1610';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-hDist, 0, isHandleHovered || isRotating ? 7.6 : 6.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Primary rotation knob stem & brass handle (easy grab target!)
+    ctx.strokeStyle = isHandleHovered || isRotating ? '#ffe09c' : 'rgba(242, 199, 119, 0.78)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(hl + 6, 0);
@@ -780,33 +829,38 @@
     ctx.strokeStyle = '#1b1610';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(hDist, 0, isHandleHovered || isRotating ? 9 : 7.2, 0, Math.PI * 2);
+    ctx.arc(hDist, 0, isHandleHovered || isRotating ? 9.4 : 7.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     // Tiny rotate grip dot
     ctx.fillStyle = '#261a0e';
     ctx.beginPath();
-    ctx.arc(hDist, 0, 2.2, 0, Math.PI * 2);
+    ctx.arc(hDist, 0, 2.3, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
 
-    // Upright R1 / R2 label badge tucked gracefully above mirror center
+    // Upright R1 / R2 label badge (expands with live tilt angle while active/tilting)
     ctx.save();
     ctx.font = '700 10px ui-monospace, Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const badgeY = r.y - 28;
-    ctx.fillStyle = isSelected ? 'rgba(10, 42, 62, 0.92)' : 'rgba(4, 18, 32, 0.78)';
+    const showAngle = isSelected || isHovered || isRotating;
+    const deg = ((r.angle * 180) / Math.PI);
+    const normDeg = (((deg + 180) % 360) + 360) % 360 - 180;
+    const labelText = showAngle ? r.label + ' ' + normDeg.toFixed(1) + '\u00B0' : r.label;
+    const badgeW = showAngle ? 74 : 32;
+    const badgeY = r.y - 30;
+    ctx.fillStyle = isSelected ? 'rgba(10, 42, 62, 0.94)' : 'rgba(4, 18, 32, 0.8)';
     ctx.strokeStyle = isSelected ? '#7cf4ff' : 'rgba(242, 199, 119, 0.45)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(r.x - 16, badgeY - 8, 32, 16, 6);
+    ctx.roundRect(r.x - badgeW * 0.5, badgeY - 8, badgeW, 16, 6);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = isSelected ? '#9cf8ff' : '#f2c777';
-    ctx.fillText(r.label, r.x, badgeY + 0.5);
+    ctx.fillText(labelText, r.x, badgeY + 0.5);
     ctx.restore();
   }
 

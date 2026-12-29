@@ -12,6 +12,7 @@
   const hudCharge = document.getElementById('hud-charge');
   const hudChargeBar = document.getElementById('hud-charge-bar');
   const hudActive = document.getElementById('hud-active');
+  const hudAngle = document.getElementById('hud-angle');
   const statusBanner = document.getElementById('status-banner');
   const statusText = document.getElementById('status-text');
   const btnAlign = document.getElementById('btn-align');
@@ -51,22 +52,35 @@
   }
 
   function hitTestInteractables(wx, wy) {
-    // Check rotation handles first (most precise grab target)
+    // Check both outer brass rotation handles first (easy grab targets)
     for (let i = state.reflectors.length - 1; i >= 0; i--) {
       const r = state.reflectors[i];
-      const hx = r.x + Math.cos(r.angle) * r.handleDist;
-      const hy = r.y + Math.sin(r.angle) * r.handleDist;
-      if (Math.hypot(wx - hx, wy - hy) <= 18) {
-        return { type: 'handle', id: r.id, reflector: r };
+      const cosA = Math.cos(r.angle);
+      const sinA = Math.sin(r.angle);
+      const hxPos = r.x + cosA * r.handleDist;
+      const hyPos = r.y + sinA * r.handleDist;
+      const hxNeg = r.x - cosA * r.handleDist;
+      const hyNeg = r.y - sinA * r.handleDist;
+      if (
+        Math.hypot(wx - hxPos, wy - hyPos) <= 20 ||
+        Math.hypot(wx - hxNeg, wy - hyNeg) <= 18
+      ) {
+        return { type: 'handle', id: r.id, reflector: r, side: Math.hypot(wx - hxPos, wy - hyPos) <= 20 ? 1 : -1 };
       }
     }
 
-    // Check reflector mirror bodies
+    // Check reflector end caps (outer ~35% of mirror length rotates cleanly)
+    // and inner center body (moves smoothly)
     for (let i = state.reflectors.length - 1; i >= 0; i--) {
       const r = state.reflectors[i];
       const g = G.computeMirrorGeometry(r);
       const cp = G.closestPointOnSegment(wx, wy, g.ax, g.ay, g.bx, g.by);
-      if (cp.dist <= 20) {
+      if (cp.dist <= 22) {
+        const along = Math.hypot(cp.x - r.x, cp.y - r.y);
+        if (along >= r.halfLength * 0.7) {
+          const sign = (cp.x - r.x) * g.tx + (cp.y - r.y) * g.ty >= 0 ? 1 : -1;
+          return { type: 'handle', id: r.id, reflector: r, side: sign };
+        }
         return { type: 'reflector', id: r.id, reflector: r };
       }
     }
@@ -115,19 +129,41 @@
   }
 
   function onPointerDown(e) {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const isRightButton = e.button === 2;
+    if (e.button !== 0 && !isRightButton && e.pointerType === 'mouse') return;
+
     const pt = screenToWorld(e.clientX, e.clientY);
     state.pointerWorld.x = pt.x;
     state.pointerWorld.y = pt.y;
     state.pointerWorld.active = true;
 
     const hit = hitTestInteractables(pt.x, pt.y);
-    if (hit && hit.type === 'handle') {
+
+    // Right-click drag anywhere on a reflector smoothly rotates/tilts it around its pivot
+    if (isRightButton && hit && (hit.type === 'reflector' || hit.type === 'handle')) {
+      const r = hit.reflector;
       state.selectedId = hit.id;
       state.autoAlignActive = false;
+      const grabAngle = Math.atan2(pt.y - r.y, pt.x - r.x);
       state.drag = {
         mode: 'rotate',
-        id: hit.id
+        id: hit.id,
+        angleOffset: G.wrapAngle(r.angle - grabAngle)
+      };
+      canvas.setPointerCapture(e.pointerId);
+      updateCursor();
+      return;
+    }
+
+    if (hit && hit.type === 'handle') {
+      const r = hit.reflector;
+      state.selectedId = hit.id;
+      state.autoAlignActive = false;
+      const grabAngle = Math.atan2(pt.y - r.y, pt.x - r.x);
+      state.drag = {
+        mode: 'rotate',
+        id: hit.id,
+        angleOffset: G.wrapAngle(r.angle - grabAngle)
       };
       canvas.setPointerCapture(e.pointerId);
       updateCursor();
@@ -155,6 +191,23 @@
       return;
     }
 
+    // Right-click drag in open water smoothly rotates the currently active reflector
+    if (isRightButton && (state.selectedId === 'R1' || state.selectedId === 'R2')) {
+      const refl = state.reflectors.find(function (r) { return r.id === state.selectedId; });
+      if (refl) {
+        state.autoAlignActive = false;
+        const grabAngle = Math.atan2(pt.y - refl.y, pt.x - refl.x);
+        state.drag = {
+          mode: 'rotate',
+          id: refl.id,
+          angleOffset: G.wrapAngle(refl.angle - grabAngle)
+        };
+        canvas.setPointerCapture(e.pointerId);
+        updateCursor();
+        return;
+      }
+    }
+
     // Clicking open water selects the rig and aims directly there
     state.selectedId = 'rig';
     state.autoAlignActive = false;
@@ -172,14 +225,22 @@
       const refl = state.reflectors.find(function (r) { return r.id === state.drag.id; });
       if (refl) {
         if (state.drag.mode === 'rotate') {
-          refl.targetAngle = Math.atan2(pt.y - refl.y, pt.x - refl.x);
+          const ptrAngle = Math.atan2(pt.y - refl.y, pt.x - refl.x);
+          const nextAngle = ptrAngle + (state.drag.angleOffset || 0);
+          if (state.precisionMode) {
+            // Damp angular drag steps when holding Shift for fine sunlight control
+            refl.targetAngle = G.lerpAngle(refl.targetAngle, nextAngle, 0.35);
+          } else {
+            refl.targetAngle = nextAngle;
+          }
+          refl.angVel = 0;
         } else if (state.drag.mode === 'move') {
-          refl.x = G.clamp(pt.x + state.drag.offsetX, 155, 1110);
-          refl.y = G.clamp(pt.y + state.drag.offsetY, 75, 515);
-          const circle = { x: refl.x, y: refl.y, radius: 42 };
+          const tx = G.clamp(pt.x + state.drag.offsetX, 155, 1110);
+          const ty = G.clamp(pt.y + state.drag.offsetY, 75, 515);
+          const circle = { x: tx, y: ty, radius: 44 };
           G.resolveCircleAgainstPolygons(circle, state.colliders);
-          refl.x = circle.x;
-          refl.y = circle.y;
+          refl.targetX = circle.x;
+          refl.targetY = circle.y;
         }
       }
       return;
@@ -205,7 +266,8 @@
 
   function onWheel(e) {
     e.preventDefault();
-    const delta = Math.sign(e.deltaY) * 0.065;
+    const fineScale = state.precisionMode ? 0.28 : 1.0;
+    const delta = Math.sign(e.deltaY) * 0.065 * fineScale;
     // Rotate hovered reflector, or selected reflector, or rig turret
     let targetRefl = null;
     if (state.hovered && (state.hovered.type === 'reflector' || state.hovered.type === 'handle')) {
@@ -273,6 +335,7 @@
   });
 
   canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
@@ -280,11 +343,29 @@
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('resize', resize);
 
+  function separateCirclePair(a, b, minDist) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 0.001 && d < minDist) {
+      const overlap = (minDist - d) * 0.5;
+      const nx = dx / d;
+      const ny = dy / d;
+      a.x -= nx * overlap;
+      a.y -= ny * overlap;
+      b.x += nx * overlap;
+      b.y += ny * overlap;
+    }
+  }
+
   function updateSimulation(dt) {
     state.time += dt;
 
-    // 1. Player-controlled Catoptric Rig physics (buoyant inertia & drag)
-    const rig = state.rig;
+    // Shift enables precision micro-control for movement and tilting
+    state.precisionMode = Boolean(keys.ShiftLeft || keys.ShiftRight);
+    const fineFactor = state.precisionMode ? 0.28 : 1.0;
+
+    // Shared directional keyboard input (controls whichever mechanism is active!)
     let moveX = 0;
     let moveY = 0;
     if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
@@ -299,12 +380,22 @@
       state.autoAlignActive = false;
     }
 
-    const accel = 460;
-    rig.vx += moveX * accel * dt;
-    rig.vy += moveY * accel * dt;
+    const activeRefl =
+      state.selectedId === 'R1' || state.selectedId === 'R2'
+        ? state.reflectors.find(function (r) { return r.id === state.selectedId; })
+        : null;
+
+    // 1. Player-controlled Catoptric Rig physics (buoyant inertia & drag)
+    const rig = state.rig;
+    const rigMoveX = activeRefl ? 0 : moveX;
+    const rigMoveY = activeRefl ? 0 : moveY;
+
+    const rigAccel = 470 * fineFactor;
+    rig.vx += rigMoveX * rigAccel * dt;
+    rig.vy += rigMoveY * rigAccel * dt;
 
     // Hydrodynamic drag
-    const damping = Math.exp(-3.4 * dt);
+    const damping = Math.exp(-3.6 * dt);
     rig.vx *= damping;
     rig.vy *= damping;
 
@@ -316,43 +407,122 @@
     rig.y = G.clamp(rig.y, 76, 560);
     G.resolveCircleAgainstPolygons(rig, state.colliders);
 
-    rig.thrustDirX = moveX;
-    rig.thrustDirY = moveY;
+    rig.thrustDirX = rigMoveX;
+    rig.thrustDirY = rigMoveY;
     rig.bobPhase += dt * 1.9;
     rig.tilt = G.lerp(rig.tilt, G.clamp(rig.vx * 0.0014, -0.2, 0.2), Math.min(1, dt * 8));
 
-    // Spawn delicate thruster bubbles when piloting
-    if ((Math.abs(moveX) > 0.1 || Math.abs(moveY) > 0.1) && Math.random() < 0.45) {
+    // Spawn delicate thruster bubbles when piloting the rig
+    if ((Math.abs(rigMoveX) > 0.1 || Math.abs(rigMoveY) > 0.1) && Math.random() < 0.45) {
       state.thrusterBubbles.push({
-        x: rig.x - moveX * 30 + (Math.random() - 0.5) * 8,
-        y: rig.y - moveY * 14 + (Math.random() - 0.5) * 10,
-        vx: -moveX * (38 + Math.random() * 28) + (Math.random() - 0.5) * 16,
+        x: rig.x - rigMoveX * 30 + (Math.random() - 0.5) * 8,
+        y: rig.y - rigMoveY * 14 + (Math.random() - 0.5) * 10,
+        vx: -rigMoveX * (38 + Math.random() * 28) + (Math.random() - 0.5) * 16,
         vy: -18 - Math.random() * 24,
         r: 1.5 + Math.random() * 3.1,
         alpha: 0.58
       });
     }
 
-    // 2. Keyboard rotation (Q/E or Z/C or [/]) for selected reflector or rig
+    // 2. Smooth buoyant movement for both optical reflectors (keyboard OR mouse-drag)
+    const reflDamp = Math.exp(-4.4 * dt);
+    for (let i = 0; i < state.reflectors.length; i++) {
+      const r = state.reflectors[i];
+      const isDraggingMove = state.drag && state.drag.mode === 'move' && state.drag.id === r.id;
+
+      if (isDraggingMove) {
+        // Weighted underwater follow toward pointer drag target
+        const follow = Math.min(1, dt * 14);
+        r.vx = (r.targetX - r.x) * 8;
+        r.vy = (r.targetY - r.y) * 8;
+        r.x = G.lerp(r.x, r.targetX, follow);
+        r.y = G.lerp(r.y, r.targetY, follow);
+        r.thrustDirX = 0;
+        r.thrustDirY = 0;
+      } else {
+        const isKeyboardActive = activeRefl && activeRefl.id === r.id;
+        const rmx = isKeyboardActive ? moveX : 0;
+        const rmy = isKeyboardActive ? moveY : 0;
+        const rAccel = 520 * fineFactor;
+        r.vx += rmx * rAccel * dt;
+        r.vy += rmy * rAccel * dt;
+        r.vx *= reflDamp;
+        r.vy *= reflDamp;
+        r.x += r.vx * dt;
+        r.y += r.vy * dt;
+        r.targetX = r.x;
+        r.targetY = r.y;
+        r.thrustDirX = rmx;
+        r.thrustDirY = rmy;
+
+        if ((Math.abs(rmx) > 0.1 || Math.abs(rmy) > 0.1) && Math.random() < 0.35) {
+          state.thrusterBubbles.push({
+            x: r.x - rmx * 24 + (Math.random() - 0.5) * 14,
+            y: r.y - rmy * 16 + (Math.random() - 0.5) * 10,
+            vx: -rmx * (30 + Math.random() * 20),
+            vy: -14 - Math.random() * 18,
+            r: 1.2 + Math.random() * 2.4,
+            alpha: 0.45
+          });
+        }
+      }
+
+      r.x = G.clamp(r.x, 155, 1110);
+      r.y = G.clamp(r.y, 75, 515);
+      const rc = { x: r.x, y: r.y, radius: 44 };
+      G.resolveCircleAgainstPolygons(rc, state.colliders);
+      r.x = rc.x;
+      r.y = rc.y;
+    }
+
+    // Soft separation so reflectors and rig never stack awkwardly on top of each other
+    if (state.reflectors.length >= 2) {
+      separateCirclePair(state.reflectors[0], state.reflectors[1], 118);
+    }
+    for (let i = 0; i < state.reflectors.length; i++) {
+      separateCirclePair(rig, state.reflectors[i], 86);
+      const r = state.reflectors[i];
+      r.x = G.clamp(r.x, 155, 1110);
+      r.y = G.clamp(r.y, 75, 515);
+      const rc = { x: r.x, y: r.y, radius: 44 };
+      G.resolveCircleAgainstPolygons(rc, state.colliders);
+      r.x = rc.x;
+      r.y = rc.y;
+    }
+    rig.x = G.clamp(rig.x, 128, 1132);
+    rig.y = G.clamp(rig.y, 76, 560);
+    G.resolveCircleAgainstPolygons(rig, state.colliders);
+
+    // 3. Smooth inertia-based keyboard rotation & tilting (Q/E, Z/C, [/])
     let rotInput = 0;
     if (keys.KeyQ || keys.KeyZ || keys.BracketLeft) rotInput -= 1;
     if (keys.KeyE || keys.KeyC || keys.BracketRight) rotInput += 1;
+
+    const rotAccel = 6.2 * fineFactor;
+    const rotDamp = Math.exp(-5.8 * dt);
+
     if (rotInput !== 0) {
       state.autoAlignActive = false;
-      const rotSpeed = 1.45;
-      if (state.selectedId === 'R1' || state.selectedId === 'R2') {
-        const refl = state.reflectors.find(function (r) { return r.id === state.selectedId; });
-        if (refl) refl.targetAngle += rotInput * rotSpeed * dt;
+      if (activeRefl) {
+        activeRefl.angVel += rotInput * rotAccel * dt;
       } else {
-        rig.targetAimAngle += rotInput * rotSpeed * dt;
+        rig.angVel += rotInput * rotAccel * dt;
       }
     }
 
-    // Smooth angular interpolation
-    rig.aimAngle = G.lerpAngle(rig.aimAngle, rig.targetAimAngle, Math.min(1, dt * 13));
+    rig.angVel *= rotDamp;
+    if (Math.abs(rig.angVel) > 0.0005) {
+      rig.targetAimAngle += rig.angVel * dt;
+    }
+    rig.aimAngle = G.lerpAngle(rig.aimAngle, rig.targetAimAngle, Math.min(1, dt * 14));
+
     for (let i = 0; i < state.reflectors.length; i++) {
       const r = state.reflectors[i];
-      r.angle = G.lerpAngle(r.angle, r.targetAngle, Math.min(1, dt * 14));
+      r.angVel *= rotDamp;
+      if (Math.abs(r.angVel) > 0.0005) {
+        r.targetAngle += r.angVel * dt;
+      }
+      r.angle = G.lerpAngle(r.angle, r.targetAngle, Math.min(1, dt * 15));
     }
 
     // 3. Exact 2D ray-cast & double-sided catoptric reflection trace
@@ -454,7 +624,17 @@
     const pct = Math.round(state.receiver.charge * 100);
     hudCharge.textContent = pct + '%';
     hudChargeBar.style.width = pct + '%';
-    hudActive.textContent = state.selectedId.toUpperCase();
+    hudActive.textContent =
+      state.selectedId.toUpperCase() + (state.precisionMode ? ' · FINE' : '');
+
+    // Show exact tilt/aim angle in degrees for the active mechanism
+    let activeRad = state.rig.aimAngle;
+    if (state.selectedId === 'R1' || state.selectedId === 'R2') {
+      const rf = state.reflectors.find(function (r) { return r.id === state.selectedId; });
+      if (rf) activeRad = rf.angle;
+    }
+    const deg = (((activeRad * 180) / Math.PI + 180) % 360 + 360) % 360 - 180;
+    hudAngle.textContent = deg.toFixed(1) + '\u00B0';
 
     if (state.receiver.completed) {
       statusBanner.classList.add('visible');

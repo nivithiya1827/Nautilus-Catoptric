@@ -172,6 +172,7 @@
         radius: 28,
         aimAngle: aimToR1,
         targetAimAngle: aimToR1,
+        angVel: 0,
         tilt: 0,
         thrustDirX: 0,
         thrustDirY: 0,
@@ -184,30 +185,46 @@
           label: 'R1',
           x: r1Pos.x,
           y: r1Pos.y,
+          targetX: r1Pos.x,
+          targetY: r1Pos.y,
+          vx: 0,
+          vy: 0,
           angle: idealR1,
           targetAngle: idealR1,
+          angVel: 0,
           halfLength: 56,
           handleDist: 72,
           hitGlow: 0,
           hitPoint: null,
           anchorX: 436,
-          anchorY: 598
+          anchorY: 598,
+          thrustDirX: 0,
+          thrustDirY: 0,
+          tiltBank: 0
         },
         {
           id: 'R2',
           label: 'R2',
           x: r2Pos.x,
           y: r2Pos.y,
+          targetX: r2Pos.x,
+          targetY: r2Pos.y,
+          vx: 0,
+          vy: 0,
           // Slightly tilted off ideal on load so the golden 2-bounce beam
           // immediately invites the player to nudge R2 onto the Solar Receiver!
           angle: idealR2 - 0.21,
           targetAngle: idealR2 - 0.21,
+          angVel: 0,
           halfLength: 56,
           handleDist: 72,
           hitGlow: 0,
           hitPoint: null,
           anchorX: 938,
-          anchorY: 598
+          anchorY: 598,
+          thrustDirX: 0,
+          thrustDirY: 0,
+          tiltBank: 0
         }
       ],
       receiver: {
@@ -261,9 +278,10 @@
       prevHitIds: new Set(),
       selectedId: 'rig', // 'rig' | 'R1' | 'R2'
       hovered: null, // { type: 'reflector'|'handle'|'rig'|'receiver', id }
-      drag: null, // { mode: 'move'|'rotate', id, offsetX, offsetY }
+      drag: null, // { mode: 'move'|'rotate', id, offsetX, offsetY, angleOffset }
       pointerWorld: { x: entities.reflectors[0].x, y: entities.reflectors[0].y, active: false },
-      autoAlignActive: false
+      autoAlignActive: false,
+      precisionMode: false
     };
   }
 
@@ -286,6 +304,9 @@
 
     r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
     r2.targetAngle = G.idealMirrorAngle(r1, r2, rec);
+    r1.angVel = 0;
+    r2.angVel = 0;
+    state.rig.angVel = 0;
     state.rig.targetAimAngle = Math.atan2(r1.y - (state.rig.y - 4), r1.x - state.rig.x);
     state.autoAlignActive = true;
   }
