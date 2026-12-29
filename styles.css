@@ -66,6 +66,61 @@ body {
 .hud-title {
   left: 18px;
   padding: 10px 16px 11px;
+  pointer-events: auto;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 2px;
+}
+
+.level-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lvl-pill {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(242, 199, 119, 0.24);
+  transition: all 180ms ease;
+}
+
+.lvl-pill.active {
+  color: #03191d;
+  font-weight: 700;
+  background: linear-gradient(90deg, #f2c777, #2ef2c2);
+  border-color: transparent;
+}
+
+.lvl-pill.locked {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.lvl-pill:not(.locked):not(.active):hover {
+  border-color: var(--prism-cyan);
+  color: var(--prism-cyan);
+}
+
+.lvl-pill.shake {
+  animation: shake 280ms ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
 }
 
 .hud-title .eyebrow {
@@ -163,38 +218,117 @@ body {
   box-shadow: 0 0 10px var(--brass-bright);
 }
 
-/* Puzzle complete celebration card */
+/* Level complete screen backdrop & animated card */
+.level-complete-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at center, rgba(10, 58, 66, 0.34), rgba(2, 8, 18, 0.64));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  transition: opacity 420ms ease;
+}
+
+.level-complete-backdrop.visible {
+  opacity: 1;
+}
+
 .puzzle-complete {
   position: fixed;
   left: 50%;
-  bottom: 72px;
-  transform: translateX(-50%) translateY(18px) scale(0.96);
-  width: min(370px, calc(100vw - 36px));
-  padding: 16px 20px 15px;
+  top: 50%;
+  transform: translate(-50%, -44%) scale(0.92);
+  width: min(410px, calc(100vw - 36px));
+  padding: 24px 24px 20px;
   text-align: center;
-  border-radius: 14px;
-  background: linear-gradient(160deg, rgba(6, 36, 44, 0.90), rgba(3, 18, 28, 0.92));
-  border: 1px solid rgba(46, 242, 194, 0.58);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(6, 36, 46, 0.94), rgba(3, 15, 26, 0.96));
+  border: 1px solid rgba(46, 242, 194, 0.62);
   box-shadow:
-    0 18px 46px rgba(0, 0, 0, 0.55),
-    0 0 38px rgba(46, 242, 194, 0.24),
-    inset 0 1px 0 rgba(182, 255, 238, 0.3);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+    0 24px 64px rgba(0, 0, 0, 0.64),
+    0 0 54px rgba(46, 242, 194, 0.28),
+    inset 0 1px 0 rgba(190, 255, 240, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 380ms ease, transform 380ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  transition: opacity 380ms ease, transform 420ms cubic-bezier(0.2, 0.88, 0.28, 1.08);
 }
 
 .puzzle-complete.visible {
   opacity: 1;
   pointer-events: auto;
-  transform: translateX(-50%) translateY(0) scale(1);
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* Animated SVG success seal */
+.success-crest {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+}
+
+.crest-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(242, 199, 119, 0.45);
+  animation: spinSlow 9s linear infinite;
+}
+
+.crest-inner {
+  inset: 8px;
+  border: 1.5px solid rgba(46, 242, 194, 0.32);
+  border-top-color: var(--biolum-teal);
+  animation: spinSlow 4.2s linear infinite reverse;
+}
+
+@keyframes spinSlow {
+  to { transform: rotate(360deg); }
+}
+
+.crest-svg {
+  width: 58px;
+  height: 58px;
+}
+
+.crest-circle {
+  fill: rgba(46, 242, 194, 0.14);
+  stroke: var(--biolum-teal);
+  stroke-width: 2.6;
+  stroke-dasharray: 152;
+  stroke-dashoffset: 152;
+}
+
+.crest-check {
+  fill: none;
+  stroke: #d4fff2;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 42;
+  stroke-dashoffset: 42;
+}
+
+.puzzle-complete.visible .crest-circle {
+  animation: drawStroke 620ms ease forwards 120ms;
+}
+
+.puzzle-complete.visible .crest-check {
+  animation: drawStroke 440ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards 460ms;
+}
+
+@keyframes drawStroke {
+  to { stroke-dashoffset: 0; }
 }
 
 .pc-badge {
   display: inline-block;
-  padding: 3px 10px;
+  padding: 3px 11px;
   border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 10px;
@@ -208,26 +342,76 @@ body {
 .puzzle-complete h2 {
   margin: 0 0 4px;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
   color: #f4fffb;
 }
 
 .pc-subtitle {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: 12px;
   color: rgba(208, 240, 234, 0.78);
+}
+
+.pc-stars {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 11px;
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.16);
+}
+
+.pc-stars .star.earned {
+  color: #ffd875;
+  text-shadow: 0 0 16px rgba(255, 216, 117, 0.78);
+  animation: starPop 420ms cubic-bezier(0.2, 1.35, 0.35, 1) backwards;
+}
+
+.pc-stars .star:nth-child(2).earned { animation-delay: 180ms; }
+.pc-stars .star:nth-child(3).earned { animation-delay: 320ms; }
+
+@keyframes starPop {
+  from { transform: scale(0.2) rotate(-25deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.pc-unlock {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #ffe99e;
+  background: rgba(242, 199, 119, 0.14);
+  border: 1px solid rgba(242, 199, 119, 0.52);
+  box-shadow: 0 0 18px rgba(242, 199, 119, 0.22);
+}
+
+.pc-unlock.visible {
+  display: inline-flex;
+  animation: unlockGlow 2.2s ease-in-out infinite;
+}
+
+@keyframes unlockGlow {
+  0%, 100% { box-shadow: 0 0 14px rgba(242, 199, 119, 0.2); }
+  50% { box-shadow: 0 0 26px rgba(242, 199, 119, 0.45); }
 }
 
 .pc-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  padding: 8px 6px;
-  margin-bottom: 12px;
-  border-radius: 9px;
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(242, 199, 119, 0.2);
+  padding: 10px 8px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(242, 199, 119, 0.22);
 }
 
 .pc-stats span {
@@ -236,37 +420,55 @@ body {
   font-size: 9px;
   letter-spacing: 0.16em;
   color: var(--text-muted);
-  margin-bottom: 2px;
+  margin-bottom: 3px;
 }
 
 .pc-stats strong {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 15px;
   color: var(--brass-bright);
 }
 
-#btn-replay {
+.pc-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-primary,
+.btn-secondary {
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 8px 20px;
+  padding: 9px 18px;
   border-radius: 999px;
+  transition: transform 140ms ease, filter 140ms ease, border-color 140ms ease;
+}
+
+.btn-primary {
   color: #041d22;
   font-weight: 700;
   background: linear-gradient(90deg, #f2c777, #2ef2c2);
   border: none;
-  box-shadow: 0 0 20px rgba(46, 242, 194, 0.35);
-  transition: transform 140ms ease, filter 140ms ease;
+  box-shadow: 0 0 22px rgba(46, 242, 194, 0.36);
 }
 
-#btn-replay:hover {
+.btn-secondary {
+  color: var(--text-main);
+  background: rgba(14, 38, 60, 0.85);
+  border: 1px solid rgba(242, 199, 119, 0.42);
+}
+
+.btn-primary:hover,
+.btn-secondary:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
 }
 
-#btn-replay:active {
+.btn-primary:active,
+.btn-secondary:active {
   transform: translateY(0);
 }
 

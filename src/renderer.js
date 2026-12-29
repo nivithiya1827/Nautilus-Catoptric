@@ -419,11 +419,18 @@
   }
 
   function drawTrenchRocks(ctx, state) {
+    const floorLen = state.trench.floorRidge.length;
     const polys = [
-      { pts: state.trench.floorRidge, rimStart: 1, rimEnd: 16 },
+      { pts: state.trench.floorRidge, rimStart: 1, rimEnd: floorLen - 2 },
       { pts: state.trench.leftWall, rimStart: 1, rimEnd: 8 },
       { pts: state.trench.rightWall, rimStart: 3, rimEnd: 9 }
     ];
+    if (state.trench.extraPolys && state.trench.extraPolys.length) {
+      for (let e = 0; e < state.trench.extraPolys.length; e++) {
+        const ep = state.trench.extraPolys[e];
+        polys.push({ pts: ep, rimStart: 1, rimEnd: ep.length - 1 });
+      }
+    }
 
     for (let i = 0; i < polys.length; i++) {
       const item = polys[i];
@@ -1073,28 +1080,52 @@
 
     ctx.save();
 
-    // Basalt-and-brass collector pedestal anchored to trench floor
-    ctx.fillStyle = '#222b33';
-    ctx.beginPath();
-    ctx.moveTo(rec.x - 42, rec.pedestalY + 6);
-    ctx.lineTo(rec.x - 28, rec.y + 34);
-    ctx.lineTo(rec.x + 28, rec.y + 34);
-    ctx.lineTo(rec.x + 42, rec.pedestalY + 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(218, 168, 86, 0.42)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+    // Basalt-and-brass collector mount (wall bracket on Level 2, floor pedestal on Level 1)
+    if (rec.wallMount) {
+      const wx = rec.wallMountX || 1178;
+      ctx.fillStyle = '#222b33';
+      ctx.beginPath();
+      ctx.moveTo(rec.x + 28, rec.y - 16);
+      ctx.lineTo(wx, rec.y - 26);
+      ctx.lineTo(wx, rec.y + 26);
+      ctx.lineTo(rec.x + 28, rec.y + 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(218, 168, 86, 0.45)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
 
-    // Pedestal brass strut ribs
-    ctx.strokeStyle = '#9c6e30';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(rec.x - 18, rec.y + 34);
-    ctx.lineTo(rec.x - 26, rec.pedestalY + 4);
-    ctx.moveTo(rec.x + 18, rec.y + 34);
-    ctx.lineTo(rec.x + 26, rec.pedestalY + 4);
-    ctx.stroke();
+      ctx.strokeStyle = '#9c6e30';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(rec.x + 30, rec.y - 8);
+      ctx.lineTo(wx - 4, rec.y - 12);
+      ctx.moveTo(rec.x + 30, rec.y + 8);
+      ctx.lineTo(wx - 4, rec.y + 12);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#222b33';
+      ctx.beginPath();
+      ctx.moveTo(rec.x - 42, rec.pedestalY + 6);
+      ctx.lineTo(rec.x - 28, rec.y + 34);
+      ctx.lineTo(rec.x + 28, rec.y + 34);
+      ctx.lineTo(rec.x + 42, rec.pedestalY + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(218, 168, 86, 0.42)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Pedestal brass strut ribs
+      ctx.strokeStyle = '#9c6e30';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(rec.x - 18, rec.y + 34);
+      ctx.lineTo(rec.x - 26, rec.pedestalY + 4);
+      ctx.moveTo(rec.x + 18, rec.y + 34);
+      ctx.lineTo(rec.x + 26, rec.pedestalY + 4);
+      ctx.stroke();
+    }
 
     ctx.translate(rec.x, rec.y);
 

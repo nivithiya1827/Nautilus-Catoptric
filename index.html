@@ -10,19 +10,25 @@
   <div id="app">
     <canvas id="scene" aria-label="Nautilus Catoptric 2D abyssal trench interactive environment"></canvas>
 
-    <!-- Top-left minimal diegetic title plate -->
+    <!-- Top-left minimal diegetic title plate + level selector -->
     <header class="hud-plate hud-title">
-      <div class="eyebrow">PUZZLE 01 &middot; 3,840 M</div>
-      <h1>The Trench Gate</h1>
+      <div class="title-row">
+        <div class="eyebrow" id="hud-eyebrow">LEVEL 1 &middot; 3,840 M</div>
+        <div class="level-pills" role="group" aria-label="Select level">
+          <button id="btn-lvl-1" class="lvl-pill active" type="button" title="Level 1: The Trench Gate">L1</button>
+          <button id="btn-lvl-2" class="lvl-pill locked" type="button" aria-disabled="true" title="Complete Level 1 to unlock Level 2">&#128274; L2</button>
+        </div>
+      </div>
+      <h1 id="hud-level-title">The Trench Gate</h1>
     </header>
 
     <!-- Compact beginner objective checklist -->
     <section class="hud-plate hud-objectives" aria-label="Puzzle objectives">
       <div class="obj-heading">OBJECTIVE &middot; ALIGN BOTH REFLECTORS</div>
       <ul class="obj-list">
-        <li id="obj-r1" class="obj-item"><span class="obj-check"></span>Strike Reflector <strong>R1</strong></li>
-        <li id="obj-r2" class="obj-item"><span class="obj-check"></span>Bounce light onto <strong>R2</strong></li>
-        <li id="obj-rec" class="obj-item"><span class="obj-check"></span>Energize <strong>Solar Receiver</strong></li>
+        <li id="obj-r1" class="obj-item"><span class="obj-check"></span><span id="obj-r1-text">Strike Reflector <strong>R1</strong></span></li>
+        <li id="obj-r2" class="obj-item"><span class="obj-check"></span><span id="obj-r2-text">Bounce light onto <strong>R2</strong></span></li>
+        <li id="obj-rec" class="obj-item"><span class="obj-check"></span><span id="obj-rec-text">Energize <strong>Solar Receiver</strong></span></li>
       </ul>
     </section>
 
@@ -42,6 +48,11 @@
       </div>
       <div class="metric-divider"></div>
       <div class="metric">
+        <span class="metric-label">ENERGY</span>
+        <span class="metric-value" id="hud-energy">0 kJ</span>
+      </div>
+      <div class="metric-divider"></div>
+      <div class="metric">
         <span class="metric-label">ACTIVE</span>
         <span class="metric-value badge" id="hud-active">RIG</span>
       </div>
@@ -58,18 +69,43 @@
       <span id="status-text">SOLAR CONDUIT ENERGIZED</span>
     </div>
 
-    <!-- Puzzle complete celebration toast card -->
-    <div id="puzzle-complete" class="puzzle-complete" role="status" aria-live="polite">
-      <div class="pc-badge">PUZZLE 01 COMPLETE</div>
-      <h2>The Trench Gate Energized</h2>
-      <p class="pc-subtitle">Sunlight locked through both reflectors into the Solar Receiver.</p>
-      <div class="pc-stats">
-        <div><span>TIME</span><strong id="pc-time">0.0s</strong></div>
-        <div><span>FLUX</span><strong id="pc-flux">0%</strong></div>
-        <div><span>REFLECTORS</span><strong id="pc-refls">2 / 2</strong></div>
+    <!-- Full Level Completion Screen with Score, Energy, Success Animation & Level 2 Unlock -->
+    <div id="level-complete-backdrop" class="level-complete-backdrop" aria-hidden="true"></div>
+    <section id="puzzle-complete" class="puzzle-complete" role="dialog" aria-modal="false" aria-labelledby="pc-title">
+      <div class="success-crest" aria-hidden="true">
+        <span class="crest-ring crest-outer"></span>
+        <span class="crest-ring crest-inner"></span>
+        <svg viewBox="0 0 64 64" class="crest-svg">
+          <circle class="crest-circle" cx="32" cy="32" r="24" />
+          <path class="crest-check" d="M21 33 L29 41 L44 24" />
+        </svg>
       </div>
-      <button id="btn-replay" type="button">Play Again</button>
-    </div>
+      <div id="pc-badge" class="pc-badge">LEVEL 1 COMPLETE</div>
+      <h2 id="pc-title">The Trench Gate Energized</h2>
+      <p id="pc-subtitle" class="pc-subtitle">Sunlight locked through both reflectors into the Solar Receiver.</p>
+
+      <div id="pc-stars" class="pc-stars" aria-label="Rating">
+        <span class="star">&#9733;</span>
+        <span class="star">&#9733;</span>
+        <span class="star">&#9733;</span>
+      </div>
+
+      <div id="pc-unlock" class="pc-unlock">
+        <span class="unlock-spark">&#10022;</span>
+        <span id="pc-unlock-text">LEVEL 2 UNLOCKED: THE ABYSSAL ARCH</span>
+      </div>
+
+      <div class="pc-stats">
+        <div><span>SCORE</span><strong id="pc-score">0</strong></div>
+        <div><span>ENERGY</span><strong id="pc-energy">0 kJ</strong></div>
+        <div><span>TIME</span><strong id="pc-time">0.0s</strong></div>
+      </div>
+
+      <div class="pc-actions">
+        <button id="btn-replay" class="btn-secondary" type="button">Replay</button>
+        <button id="btn-next-level" class="btn-primary" type="button">Next Level &rarr;</button>
+      </div>
+    </section>
 
     <!-- Subtle screen-edge energy bloom when puzzle completes -->
     <div id="celebration-vignette" class="celebration-vignette" aria-hidden="true"></div>

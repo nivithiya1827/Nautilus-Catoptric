@@ -8,9 +8,14 @@
   const ctx = canvas.getContext('2d');
 
   // HUD references
+  const hudEyebrow = document.getElementById('hud-eyebrow');
+  const hudLevelTitle = document.getElementById('hud-level-title');
+  const btnLvl1 = document.getElementById('btn-lvl-1');
+  const btnLvl2 = document.getElementById('btn-lvl-2');
   const hudBounces = document.getElementById('hud-bounces');
   const hudCharge = document.getElementById('hud-charge');
   const hudChargeBar = document.getElementById('hud-charge-bar');
+  const hudEnergy = document.getElementById('hud-energy');
   const hudActive = document.getElementById('hud-active');
   const hudAngle = document.getElementById('hud-angle');
   const statusBanner = document.getElementById('status-banner');
@@ -18,15 +23,28 @@
   const objR1 = document.getElementById('obj-r1');
   const objR2 = document.getElementById('obj-r2');
   const objRec = document.getElementById('obj-rec');
+  const objR1Text = document.getElementById('obj-r1-text');
+  const objR2Text = document.getElementById('obj-r2-text');
+  const objRecText = document.getElementById('obj-rec-text');
+  const completeBackdrop = document.getElementById('level-complete-backdrop');
   const puzzleCompleteCard = document.getElementById('puzzle-complete');
+  const pcBadge = document.getElementById('pc-badge');
+  const pcTitle = document.getElementById('pc-title');
+  const pcSubtitle = document.getElementById('pc-subtitle');
+  const pcStars = document.getElementById('pc-stars');
+  const pcUnlock = document.getElementById('pc-unlock');
+  const pcUnlockText = document.getElementById('pc-unlock-text');
+  const pcScore = document.getElementById('pc-score');
+  const pcEnergy = document.getElementById('pc-energy');
   const pcTime = document.getElementById('pc-time');
-  const pcFlux = document.getElementById('pc-flux');
-  const pcRefls = document.getElementById('pc-refls');
   const celebrationVignette = document.getElementById('celebration-vignette');
   const btnReplay = document.getElementById('btn-replay');
+  const btnNextLevel = document.getElementById('btn-next-level');
   const btnAlign = document.getElementById('btn-align');
   const btnReset = document.getElementById('btn-reset');
   const btnAudio = document.getElementById('btn-audio');
+
+  let countUpShown = false;
 
   const state = N.createInitialState();
   const audio = N.createAudioEngine();
@@ -334,13 +352,94 @@
     N.alignReflectorsToSolution(state);
   });
 
+  function syncLevelChrome() {
+    const def = N.LEVELS[state.levelId] || N.LEVELS[1];
+    if (hudEyebrow) hudEyebrow.textContent = def.eyebrow;
+    if (hudLevelTitle) hudLevelTitle.textContent = def.title;
+    if (objR1Text) objR1Text.innerHTML = def.objectives[0];
+    if (objR2Text) objR2Text.innerHTML = def.objectives[1];
+    if (objRecText) objRecText.innerHTML = def.objectives[2];
+
+    const l2Unlocked = state.maxUnlockedLevel >= 2;
+    if (btnLvl1) {
+      btnLvl1.classList.toggle('active', state.levelId === 1);
+    }
+    if (btnLvl2) {
+      btnLvl2.classList.toggle('active', state.levelId === 2);
+      btnLvl2.classList.toggle('locked', !l2Unlocked);
+      btnLvl2.setAttribute('aria-disabled', l2Unlocked ? 'false' : 'true');
+      btnLvl2.textContent = l2Unlocked ? 'L2' : '\uD83D\uDD12 L2';
+      btnLvl2.title = l2Unlocked
+        ? 'Level 2: The Abyssal Arch'
+        : 'Complete Level 1 to unlock Level 2';
+    }
+  }
+
+  function animateCompletionStats(targetScore, targetEnergy, targetTime, starCount) {
+    const start = performance.now();
+    const duration = 950;
+    const starEls = pcStars ? pcStars.querySelectorAll('.star') : [];
+    for (let i = 0; i < starEls.length; i++) {
+      starEls[i].classList.toggle('earned', i < starCount);
+    }
+
+    function step(now) {
+      if (!state.puzzle.solved) return;
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      if (pcScore) pcScore.textContent = Math.round(targetScore * eased).toLocaleString();
+      if (pcEnergy) pcEnergy.textContent = Math.round(targetEnergy * eased) + ' kJ';
+      if (pcTime) pcTime.textContent = (targetTime * eased).toFixed(1) + 's';
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function switchLevel(levelId) {
+    countUpShown = false;
+    N.loadLevel(state, levelId);
+    syncLevelChrome();
+  }
+
+  if (btnLvl1) {
+    btnLvl1.addEventListener('click', function () {
+      switchLevel(1);
+    });
+  }
+
+  if (btnLvl2) {
+    btnLvl2.addEventListener('click', function () {
+      if (state.maxUnlockedLevel >= 2) {
+        switchLevel(2);
+      } else {
+        btnLvl2.classList.remove('shake');
+        void btnLvl2.offsetWidth;
+        btnLvl2.classList.add('shake');
+      }
+    });
+  }
+
   btnReset.addEventListener('click', function () {
+    countUpShown = false;
     N.resetSceneEntities(state);
+    syncLevelChrome();
   });
 
   if (btnReplay) {
     btnReplay.addEventListener('click', function () {
+      countUpShown = false;
       N.resetSceneEntities(state);
+      syncLevelChrome();
+    });
+  }
+
+  if (btnNextLevel) {
+    btnNextLevel.addEventListener('click', function () {
+      if (state.levelId === 1) {
+        switchLevel(2);
+      } else {
+        switchLevel(1);
+      }
     });
   }
 
@@ -641,28 +740,51 @@
 
     if (validPuzzleHit) {
       rec.charge = G.clamp(rec.charge + 0.56 * dt, 0, 1);
+      if (!pz.solved) {
+        const fluxRate = 0.65 + (beam.deliveredFlux || 0.5) * 0.8;
+        pz.energyCollected = Math.min(
+          pz.energyTarget,
+          Math.max(pz.energyCollected, rec.charge * pz.energyTarget * (0.85 + 0.15 * fluxRate))
+        );
+      }
       if (rec.charge >= 1 && !rec.completed) {
         rec.completed = true;
         pz.solved = true;
         pz.solveTime = pz.elapsed;
         pz.solvedFlux = beam.deliveredFlux || 0;
-        pz.celebrateFlash = 1.2;
+        pz.energyCollected = Math.round(
+          pz.energyTarget * (0.75 + 0.45 * pz.solvedFlux)
+        );
+        const def = N.LEVELS[state.levelId] || N.LEVELS[1];
+        const speedBonus = Math.round(Math.max(0, def.parTime * 1.8 - pz.solveTime) * 18);
+        const fluxBonus = Math.round(pz.solvedFlux * 650);
+        pz.score = def.baseScore + fluxBonus + speedBonus;
+        pz.stars = pz.score >= def.baseScore + 780 ? 3 : pz.score >= def.baseScore + 460 ? 2 : 1;
+
+        if (state.levelId === 1 && state.maxUnlockedLevel < 2) {
+          state.maxUnlockedLevel = 2;
+          pz.justUnlockedLevel2 = true;
+          N.saveMaxUnlockedLevel(2);
+          syncLevelChrome();
+        }
+
+        pz.celebrateFlash = 1.6;
         audio.playReceiverComplete();
         state.sonarPulses.push({ x: rec.x, y: rec.y, r: 24, maxR: 780, alpha: 0.85 });
         state.sonarPulses.push({ x: state.submarine.x, y: state.submarine.y - 24, r: 20, maxR: 640, alpha: 0.65 });
         // Celebratory rising bioluminescent burst from the Solar Receiver!
-        for (let b = 0; b < 36; b++) {
+        for (let b = 0; b < 46; b++) {
           const ang = Math.random() * Math.PI * 2;
-          const spd = 55 + Math.random() * 145;
+          const spd = 55 + Math.random() * 175;
           state.lightSparks.push({
             x: rec.x,
             y: rec.y,
             vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 35,
-            r: 1.8 + Math.random() * 3.0,
+            vy: Math.sin(ang) * spd - 45,
+            r: 1.8 + Math.random() * 3.2,
             alpha: 1,
-            rgb: b % 2 === 0 ? '110, 255, 224' : '255, 232, 148',
-            life: 0.9 + Math.random() * 0.9
+            rgb: b % 3 === 0 ? '255, 224, 128' : b % 2 === 0 ? '110, 255, 224' : '160, 246, 255',
+            life: 1.0 + Math.random() * 1.1
           });
         }
       }
@@ -735,6 +857,9 @@
     const pct = Math.round(state.receiver.charge * 100);
     hudCharge.textContent = pct + '%';
     hudChargeBar.style.width = pct + '%';
+    if (hudEnergy) {
+      hudEnergy.textContent = Math.round(state.puzzle.energyCollected) + ' kJ';
+    }
     hudActive.textContent =
       state.selectedId.toUpperCase() + (state.precisionMode ? ' · FINE' : '');
 
@@ -757,31 +882,56 @@
 
     statusBanner.classList.remove('warn');
     if (pz.solved) {
+      const def = N.LEVELS[state.levelId] || N.LEVELS[1];
       statusBanner.classList.add('visible');
       statusText.textContent =
         beam && beam.hitsReceiver && beam.reflectorsHit.size >= 2
           ? 'SUNLIGHT LOCKED · ' + Math.round((beam.deliveredFlux || 0) * 100) + '% FLUX'
-          : 'PUZZLE 01 SOLVED · CONDUIT ENERGIZED';
+          : 'LEVEL ' + state.levelId + ' COMPLETE · CONDUIT ENERGIZED';
+      if (completeBackdrop) completeBackdrop.classList.add('visible');
       if (puzzleCompleteCard) {
         puzzleCompleteCard.classList.add('visible');
-        pcTime.textContent = (pz.solveTime || 0).toFixed(1) + 's';
-        pcFlux.textContent = Math.round((pz.solvedFlux || 0) * 100) + '%';
-        pcRefls.textContent = '2 / 2';
+        if (pcBadge) pcBadge.textContent = 'LEVEL ' + state.levelId + ' COMPLETE';
+        if (pcTitle) pcTitle.textContent = def.title + ' Energized';
+        if (pcSubtitle) {
+          pcSubtitle.textContent =
+            state.levelId === 1
+              ? 'Sunlight locked through both reflectors into the Solar Receiver.'
+              : 'All abyssal trench conduits restored!';
+        }
+        if (pcUnlock) {
+          pcUnlock.classList.toggle('visible', state.levelId === 1);
+          if (pcUnlockText) {
+            pcUnlockText.textContent = pz.justUnlockedLevel2
+              ? 'LEVEL 2 UNLOCKED: THE ABYSSAL ARCH'
+              : 'LEVEL 2 AVAILABLE: THE ABYSSAL ARCH';
+          }
+        }
+        if (btnNextLevel) {
+          btnNextLevel.textContent = state.levelId === 1 ? 'Next Level \u2192' : 'Play Level 1';
+        }
+        if (!countUpShown) {
+          countUpShown = true;
+          animateCompletionStats(pz.score, pz.energyCollected, pz.solveTime || 0, pz.stars);
+        }
       }
       if (celebrationVignette) celebrationVignette.classList.add('visible');
     } else if (pz.needsBothWarning) {
       statusBanner.classList.add('visible', 'warn');
       statusText.textContent = 'ROUTE SUNLIGHT THROUGH BOTH R1 & R2';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else if (state.receiver.receiving) {
       statusBanner.classList.add('visible');
       const fluxPct = Math.round((beam.deliveredFlux || 0) * 100);
       statusText.textContent = 'CHARGING SOLAR RECEIVER · ' + fluxPct + '% FLUX';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else {
       statusBanner.classList.remove('visible');
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');
     }
@@ -799,6 +949,7 @@
   }
 
   resize();
+  syncLevelChrome();
   // Kick off with a subtle welcome sonar ring from the submarine horizon
   state.sonarPulses.push({ x: state.submarine.x, y: state.submarine.y - 32, r: 30, maxR: 540, alpha: 0.42 });
   requestAnimationFrame(frame);

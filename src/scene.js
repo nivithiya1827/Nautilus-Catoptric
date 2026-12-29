@@ -4,7 +4,7 @@
   const N = (global.Nautilus = global.Nautilus || {});
   const G = N.Geometry;
 
-  function buildTrenchGeometry() {
+  function buildTrenchGeometry(levelId) {
     // Solid basalt polygons used for both rendering and exact ray/rig collision
     const leftWall = [
       { x: -160, y: -120 },
@@ -32,7 +32,44 @@
       { x: 1152, y: 95 }
     ];
 
-    // Stepped trench floor with central basalt seamount ridge that makes
+    if (levelId === 2) {
+      // Level 2: "The Abyssal Arch" — taller lower ridge + hanging upper stalactite baffle
+      // creating a dramatic narrow window for threading sunlight across the Nautilus!
+      const floorRidge = [
+        { x: -160, y: 840 },
+        { x: -160, y: 610 },
+        { x: 120, y: 594 },
+        { x: 265, y: 604 },
+        { x: 390, y: 612 },
+        { x: 472, y: 582 },
+        { x: 538, y: 488 },
+        { x: 592, y: 416 },
+        { x: 658, y: 398 },
+        { x: 726, y: 422 },
+        { x: 790, y: 506 },
+        { x: 862, y: 592 },
+        { x: 960, y: 606 },
+        { x: 1095, y: 610 },
+        { x: 1440, y: 638 },
+        { x: 1440, y: 840 }
+      ];
+
+      const ceilingArch = [
+        { x: 515, y: -140 },
+        { x: 760, y: -140 },
+        { x: 742, y: 90 },
+        { x: 716, y: 198 },
+        { x: 678, y: 262 },
+        { x: 634, y: 280 },
+        { x: 586, y: 254 },
+        { x: 552, y: 176 },
+        { x: 528, y: 78 }
+      ];
+
+      return { leftWall, rightWall, floorRidge, extraPolys: [ceilingArch] };
+    }
+
+    // Level 1: Stepped trench floor with central basalt seamount ridge that makes
     // routing around it via R1 and R2 naturally meaningful
     const floorRidge = [
       { x: -160, y: 840 },
@@ -55,7 +92,7 @@
       { x: 1440, y: 840 }
     ];
 
-    return { leftWall, rightWall, floorRidge };
+    return { leftWall, rightWall, floorRidge, extraPolys: [] };
   }
 
   function buildParallaxRidges() {
@@ -136,7 +173,22 @@
     return { marineSnow, bubbles };
   }
 
-  function createConduitPath() {
+  function createConduitPath(levelId) {
+    if (levelId === 2) {
+      return [
+        { x: 1064, y: 210 },
+        { x: 1155, y: 210 },
+        { x: 1172, y: 295 },
+        { x: 1154, y: 460 },
+        { x: 1110, y: 604 },
+        { x: 960, y: 606 },
+        { x: 862, y: 592 },
+        { x: 790, y: 506 },
+        { x: 726, y: 422 },
+        { x: 658, y: 398 },
+        { x: 592, y: 416 }
+      ];
+    }
     // Glowing power conduit snaking from Solar Receiver pedestal across the trench floor
     return [
       { x: 995, y: 586 },
@@ -153,11 +205,43 @@
     ];
   }
 
-  function createDefaultEntities() {
-    const rigPos = { x: 215, y: 418 };
-    const r1Pos = { x: 460, y: 196 };
-    const r2Pos = { x: 962, y: 214 };
-    const recPos = { x: 998, y: 536 };
+  const LEVELS = {
+    1: {
+      id: 1,
+      title: 'The Trench Gate',
+      eyebrow: 'LEVEL 1 · 3,840 M',
+      baseScore: 1000,
+      parTime: 22,
+      energyTarget: 750,
+      objectives: [
+        'Strike Reflector <strong>R1</strong>',
+        'Bounce light onto <strong>R2</strong>',
+        'Energize <strong>Solar Receiver</strong>'
+      ]
+    },
+    2: {
+      id: 2,
+      title: 'The Abyssal Arch',
+      eyebrow: 'LEVEL 2 · 4,210 M',
+      baseScore: 1500,
+      parTime: 30,
+      energyTarget: 1100,
+      objectives: [
+        'Strike Reflector <strong>R1</strong>',
+        'Thread arch to <strong>R2</strong>',
+        'Energize <strong>Solar Receiver</strong>'
+      ]
+    }
+  };
+
+  function createDefaultEntities(levelId) {
+    const isL2 = levelId === 2;
+    const rigPos = isL2 ? { x: 204, y: 492 } : { x: 215, y: 418 };
+    const r1Pos = isL2 ? { x: 416, y: 344 } : { x: 460, y: 196 };
+    const r2Pos = isL2 ? { x: 924, y: 336 } : { x: 962, y: 214 };
+    const recPos = isL2 ? { x: 1030, y: 208 } : { x: 998, y: 536 };
+    const r1Off = isL2 ? 0.095 : -0.085;
+    const r2Off = isL2 ? 0.165 : -0.21;
 
     const aimToR1 = Math.atan2(r1Pos.y - (rigPos.y - 4), r1Pos.x - rigPos.x);
     const idealR1 = G.idealMirrorAngle({ x: rigPos.x, y: rigPos.y - 4 }, r1Pos, r2Pos);
@@ -190,15 +274,15 @@
           vx: 0,
           vy: 0,
           // Slightly tilted off ideal so the player aligns BOTH R1 and R2!
-          angle: idealR1 - 0.085,
-          targetAngle: idealR1 - 0.085,
+          angle: idealR1 + r1Off,
+          targetAngle: idealR1 + r1Off,
           angVel: 0,
           halfLength: 56,
           handleDist: 72,
           hitGlow: 0,
           hitPoint: null,
-          anchorX: 436,
-          anchorY: 598,
+          anchorX: isL2 ? 396 : 436,
+          anchorY: isL2 ? 608 : 598,
           thrustDirX: 0,
           thrustDirY: 0,
           tiltBank: 0
@@ -212,17 +296,15 @@
           targetY: r2Pos.y,
           vx: 0,
           vy: 0,
-          // Slightly tilted off ideal on load so the golden 2-bounce beam
-          // immediately invites the player to nudge R2 onto the Solar Receiver!
-          angle: idealR2 - 0.21,
-          targetAngle: idealR2 - 0.21,
+          angle: idealR2 + r2Off,
+          targetAngle: idealR2 + r2Off,
           angVel: 0,
           halfLength: 56,
           handleDist: 72,
           hitGlow: 0,
           hitPoint: null,
-          anchorX: 938,
-          anchorY: 598,
+          anchorX: isL2 ? 904 : 938,
+          anchorY: isL2 ? 602 : 598,
           thrustDirX: 0,
           thrustDirY: 0,
           tiltBank: 0
@@ -237,33 +319,74 @@
         completed: false,
         petalAngle: 0,
         glowPulse: 0,
-        pedestalY: 600
+        pedestalY: isL2 ? 608 : 600,
+        wallMount: isL2,
+        wallMountX: 1178
       }
     };
   }
 
-  function createInitialState() {
-    const trench = buildTrenchGeometry();
-    const entities = createDefaultEntities();
+  function makePuzzleState(levelId) {
+    const def = LEVELS[levelId] || LEVELS[1];
+    return {
+      id: def.id,
+      title: def.title,
+      eyebrow: def.eyebrow,
+      elapsed: 0,
+      solveTime: null,
+      solvedFlux: 0,
+      energyCollected: 0,
+      energyTarget: def.energyTarget,
+      score: 0,
+      stars: 0,
+      justUnlockedLevel2: false,
+      needsBothWarning: false,
+      solved: false,
+      celebrateFlash: 0
+    };
+  }
+
+  function loadMaxUnlockedLevel() {
+    try {
+      const saved = parseInt(global.localStorage.getItem('nautilus_catoptric_progress_v1') || '1', 10);
+      return saved >= 2 ? 2 : 1;
+    } catch (err) {
+      return 1;
+    }
+  }
+
+  function saveMaxUnlockedLevel(level) {
+    try {
+      global.localStorage.setItem('nautilus_catoptric_progress_v1', String(level));
+    } catch (err) {}
+  }
+
+  function createInitialState(levelId) {
+    const activeLevel = levelId === 2 ? 2 : 1;
+    const trench = buildTrenchGeometry(activeLevel);
+    const entities = createDefaultEntities(activeLevel);
     const particles = buildParticles();
+    const colliders = [trench.leftWall, trench.rightWall, trench.floorRidge].concat(trench.extraPolys);
 
     return {
       time: 0,
+      levelId: activeLevel,
+      maxUnlockedLevel: loadMaxUnlockedLevel(),
       trench,
-      colliders: [trench.leftWall, trench.rightWall, trench.floorRidge],
+      colliders,
       parallax: buildParallaxRidges(),
       kelp: buildKelpStrands(),
-      conduit: createConduitPath(),
+      conduit: createConduitPath(activeLevel),
       vents: [
         { x: 492, y: 545, radius: 14, phase: 0.4 },
         { x: 824, y: 582, radius: 12, phase: 2.1 }
       ],
       submarine: {
         baseX: 642,
-        baseY: 318,
+        baseY: activeLevel === 2 ? 342 : 318,
         x: 642,
-        y: 318,
-        scale: 0.96,
+        y: activeLevel === 2 ? 342 : 318,
+        scale: activeLevel === 2 ? 0.84 : 0.96,
         propPhase: 0,
         sonarAngle: 0,
         beaconPower: 0
@@ -284,38 +407,35 @@
       pointerWorld: { x: entities.reflectors[0].x, y: entities.reflectors[0].y, active: false },
       autoAlignActive: false,
       precisionMode: false,
-      puzzle: {
-        id: 1,
-        title: 'The Trench Gate',
-        elapsed: 0,
-        solveTime: null,
-        solvedFlux: 0,
-        needsBothWarning: false,
-        solved: false,
-        celebrateFlash: 0
-      }
+      puzzle: makePuzzleState(activeLevel)
     };
   }
 
-  function resetSceneEntities(state) {
-    const fresh = createDefaultEntities();
+  function loadLevel(state, levelId) {
+    const nextId = levelId === 2 ? 2 : 1;
+    const trench = buildTrenchGeometry(nextId);
+    const fresh = createDefaultEntities(nextId);
+    state.levelId = nextId;
+    state.trench = trench;
+    state.colliders = [trench.leftWall, trench.rightWall, trench.floorRidge].concat(trench.extraPolys);
+    state.conduit = createConduitPath(nextId);
+    state.submarine.baseY = nextId === 2 ? 342 : 318;
+    state.submarine.y = state.submarine.baseY;
+    state.submarine.scale = nextId === 2 ? 0.84 : 0.96;
     state.rig = fresh.rig;
     state.reflectors = fresh.reflectors;
     state.receiver = fresh.receiver;
     state.selectedId = 'rig';
     state.drag = null;
     state.autoAlignActive = false;
-    state.puzzle = {
-      id: 1,
-      title: 'The Trench Gate',
-      elapsed: 0,
-      solveTime: null,
-      solvedFlux: 0,
-      needsBothWarning: false,
-      solved: false,
-      celebrateFlash: 0
-    };
-    state.sonarPulses.push({ x: state.rig.x, y: state.rig.y, r: 10, maxR: 540, alpha: 0.7 });
+    state.prevHitIds = new Set();
+    state.lightSparks = [];
+    state.puzzle = makePuzzleState(nextId);
+    state.sonarPulses.push({ x: state.rig.x, y: state.rig.y, r: 10, maxR: 560, alpha: 0.72 });
+  }
+
+  function resetSceneEntities(state) {
+    loadLevel(state, state.levelId);
   }
 
   function alignReflectorsToSolution(state) {
@@ -333,7 +453,10 @@
     state.autoAlignActive = true;
   }
 
+  N.LEVELS = LEVELS;
   N.createInitialState = createInitialState;
+  N.loadLevel = loadLevel;
   N.resetSceneEntities = resetSceneEntities;
   N.alignReflectorsToSolution = alignReflectorsToSolution;
+  N.saveMaxUnlockedLevel = saveMaxUnlockedLevel;
 })(window);
