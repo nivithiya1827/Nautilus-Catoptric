@@ -371,6 +371,7 @@
       requiredReflectors: 3,
       minFlux: 0.25, // 3-way split across R2 & R3 shares sunlight across S1, S2 & S3
       strategicBattery: true,
+      driftCurrent: 22, // Strong abyssal cross-current pushing active rig/reflectors
       objectives: [
         'Route <strong>R1</strong> &rarr; <strong>R2&#8858;</strong> &rarr; <strong>R3&#8858;</strong>',
         'Activate all 3: <strong>S1</strong>, <strong>S2</strong> &amp; <strong>S3</strong>',
@@ -802,6 +803,68 @@
   }
 
   function createDepthZones(levelId) {
+    // Level 4: Harder environmental pressure — 2 rapid vertical fronts + 1 rising horizontal surge
+    if (levelId === 4) {
+      return [
+        {
+          id: 'DZ1',
+          axis: 'x',
+          x: 640,
+          basePos: 640,
+          sweepAmp: 190,
+          sweepSpeed: 0.44,
+          width: 148,
+          phase: 0.0,
+          cycleDur: 11.2,
+          warnStart: 3.4,
+          activeStart: 5.9,
+          recedeStart: 9.8,
+          drainRate: 34,
+          state: 'clear',
+          intensity: 0,
+          countdown: 0,
+          label: 'CRUSHING FRONT I'
+        },
+        {
+          id: 'DZ2',
+          axis: 'x',
+          x: 1140,
+          basePos: 1140,
+          sweepAmp: 160,
+          sweepSpeed: 0.48,
+          width: 144,
+          phase: 5.6,
+          cycleDur: 11.2,
+          warnStart: 3.4,
+          activeStart: 5.9,
+          recedeStart: 9.8,
+          drainRate: 34,
+          state: 'clear',
+          intensity: 0,
+          countdown: 0,
+          label: 'CRUSHING FRONT II'
+        },
+        {
+          id: 'DZ3',
+          axis: 'y',
+          y: 520,
+          basePos: 520,
+          sweepAmp: 62,
+          sweepSpeed: 0.34,
+          width: 108,
+          phase: 2.8,
+          cycleDur: 13.0,
+          warnStart: 4.5,
+          activeStart: 7.2,
+          recedeStart: 11.4,
+          drainRate: 26,
+          state: 'clear',
+          intensity: 0,
+          countdown: 0,
+          label: 'HADAL SURGE'
+        }
+      ];
+    }
     // Crushing abyssal depth gradients that telegraph BEFORE sweeping active!
     if (levelId >= 3) {
       return [
@@ -915,7 +978,8 @@
       return [
         { id: 'OB1', label: 'SHUTTER A', x: 635, y: 270, baseX: 635, baseY: 270, w: 26, h: 90, ampX: 0, ampY: 114, speed: 0.62, phase: 0.0, blocking: false },
         { id: 'OB2', label: 'SHUTTER B', x: 1025, y: 275, baseX: 1025, baseY: 275, w: 26, h: 88, ampX: 0, ampY: 112, speed: 0.68, phase: 2.2, blocking: false },
-        { id: 'OB3', label: 'SHUTTER C', x: 1326, y: 310, baseX: 1326, baseY: 310, w: 24, h: 82, ampX: 0, ampY: 96, speed: 0.72, phase: 4.3, blocking: false }
+        { id: 'OB3', label: 'SHUTTER C', x: 1326, y: 310, baseX: 1326, baseY: 310, w: 24, h: 82, ampX: 0, ampY: 96, speed: 0.72, phase: 4.3, blocking: false },
+        { id: 'OB4', label: 'CROSS-BAFFLE', x: 995, y: 505, baseX: 995, baseY: 505, w: 84, h: 24, ampX: 235, ampY: 0, speed: 0.42, phase: 1.4, blocking: false }
       ];
     }
     // Opaque riveted ballast shutters that drift across reflection lanes
@@ -1007,6 +1071,22 @@
     ];
   }
 
+  function loadBestGrades() {
+    try {
+      const raw = global.localStorage.getItem('nautilus_catoptric_grades_v1');
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function saveBestGrades(grades) {
+    try {
+      global.localStorage.setItem('nautilus_catoptric_grades_v1', JSON.stringify(grades));
+    } catch (err) {}
+  }
+
   function makePuzzleState(levelId) {
     const def = LEVELS[levelId] || LEVELS[1];
     return {
@@ -1020,6 +1100,9 @@
       energyTarget: def.energyTarget,
       score: 0,
       stars: 0,
+      evalRank: 'A',
+      evalEfficiency: 0,
+      evalTimePace: 0,
       justUnlockedLevel2: false,
       needsBothWarning: false,
       solved: false,
@@ -1058,6 +1141,7 @@
       worldH: def.worldH || 720,
       maxUnlockedLevel: loadMaxUnlockedLevel(),
       achievements: loadAchievements(),
+      bestGrades: loadBestGrades(),
       trench,
       colliders,
       reflectorPads: entities.reflectorPads || [],
@@ -1218,4 +1302,5 @@
   N.alignReflectorsToSolution = alignReflectorsToSolution;
   N.saveMaxUnlockedLevel = saveMaxUnlockedLevel;
   N.saveAchievements = saveAchievements;
+  N.saveBestGrades = saveBestGrades;
 })(window);

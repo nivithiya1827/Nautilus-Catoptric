@@ -41,6 +41,11 @@
   const pcReserve = document.getElementById('pc-reserve');
   const pcEnergy = document.getElementById('pc-energy');
   const pcTime = document.getElementById('pc-time');
+  const pcRank = document.getElementById('pc-rank');
+  const evalEffBar = document.getElementById('eval-eff-bar');
+  const evalTimeBar = document.getElementById('eval-time-bar');
+  const evalEffPct = document.getElementById('eval-eff-pct');
+  const evalTimePct = document.getElementById('eval-time-pct');
   const pcAchievements = document.getElementById('pc-achievements');
   const achBackdrop = document.getElementById('achievements-backdrop');
   const achModal = document.getElementById('achievements-modal');
@@ -934,6 +939,13 @@
         ? state.reflectors.find(function (r) { return r.id === state.selectedId; })
         : null;
 
+    // Subtle abyssal cross-current on harder levels (Level 4: The Hadal Trinity)
+    const driftCurrent = levelDef.driftCurrent || 0;
+    if (driftCurrent > 0 && !state.puzzle.solved) {
+      const surge = Math.sin(state.time * 0.65) * driftCurrent;
+      rig.vx += surge * dt;
+    }
+
     // 1. Player-controlled Catoptric Rig physics (buoyant inertia & drag)
     const rig = state.rig;
     const rigMoveX = activeRefl ? 0 : moveX;
@@ -1298,7 +1310,23 @@
       const fluxBonus = Math.round(pz.solvedFlux * 650);
       const batEfficiencyBonus = Math.round((totalBattery() / 200) * 450);
       pz.score = def.baseScore + fluxBonus + speedBonus + batEfficiencyBonus;
-      pz.stars = pz.score >= def.baseScore + 780 ? 3 : pz.score >= def.baseScore + 460 ? 2 : 1;
+
+      // Evaluate Energy Efficiency & Completion Time -> S / A / B / C rank
+      const effPct = Math.round(G.clamp(reservePct * 0.8 + pz.solvedFlux * 20, 0, 100));
+      const timeRatio = def.parTime / Math.max(def.parTime * 0.45, pz.solveTime);
+      const timePct = Math.round(G.clamp(timeRatio * 100, 0, 100));
+      const composite = effPct * 0.55 + timePct * 0.45;
+      pz.evalEfficiency = effPct;
+      pz.evalTimePace = timePct;
+      pz.evalRank = composite >= 88 ? 'S' : composite >= 72 ? 'A' : composite >= 54 ? 'B' : 'C';
+      pz.stars = pz.evalRank === 'S' || pz.evalRank === 'A' ? 3 : pz.evalRank === 'B' ? 2 : 1;
+
+      const rankOrder = { C: 1, B: 2, A: 3, S: 4 };
+      const prevBest = state.bestGrades[state.levelId];
+      if (!prevBest || rankOrder[pz.evalRank] > rankOrder[prevBest]) {
+        state.bestGrades[state.levelId] = pz.evalRank;
+        N.saveBestGrades(state.bestGrades);
+      }
 
       // Unlock Achievements
       const newlyEarned = [];
@@ -1709,6 +1737,19 @@
         }
         if (pcReserve) {
           pcReserve.textContent = (pz.solvedReservePct !== undefined ? pz.solvedReservePct : Math.round((totalBattery() / 200) * 100)) + '%';
+        }
+        if (pcRank) {
+          const rk = pz.evalRank || 'A';
+          pcRank.textContent = rk;
+          pcRank.className = 'pc-rank rank-' + rk.toLowerCase();
+        }
+        if (evalEffBar && evalEffPct) {
+          evalEffBar.style.width = (pz.evalEfficiency || 0) + '%';
+          evalEffPct.textContent = (pz.evalEfficiency || 0) + '%';
+        }
+        if (evalTimeBar && evalTimePct) {
+          evalTimeBar.style.width = (pz.evalTimePace || 0) + '%';
+          evalTimePct.textContent = (pz.evalTimePace || 0) + '%';
         }
         if (pcAchievements) {
           const newList = pz.newlyEarnedAchievements || [];
