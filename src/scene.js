@@ -621,6 +621,115 @@
     };
   }
 
+  function createDepthZones(levelId) {
+    // Crushing abyssal depth gradients that telegraph BEFORE sweeping active!
+    if (levelId === 3) {
+      return [
+        {
+          id: 'DZ1',
+          axis: 'x',
+          x: 680,
+          basePos: 680,
+          sweepAmp: 170,
+          sweepSpeed: 0.36,
+          width: 142,
+          phase: 0.0,
+          cycleDur: 13.0,
+          warnStart: 4.5,
+          activeStart: 7.2,
+          recedeStart: 11.4,
+          drainRate: 28,
+          state: 'clear', // 'clear' | 'warn' | 'active' | 'recede'
+          intensity: 0,
+          countdown: 0,
+          label: 'CRUSHING FRONT I'
+        },
+        {
+          id: 'DZ2',
+          axis: 'x',
+          x: 1110,
+          basePos: 1110,
+          sweepAmp: 140,
+          sweepSpeed: 0.42,
+          width: 138,
+          phase: 6.4,
+          cycleDur: 13.0,
+          warnStart: 4.5,
+          activeStart: 7.2,
+          recedeStart: 11.4,
+          drainRate: 28,
+          state: 'clear',
+          intensity: 0,
+          countdown: 0,
+          label: 'CRUSHING FRONT II'
+        }
+      ];
+    }
+    if (levelId === 2) {
+      return [
+        {
+          id: 'DZ1',
+          axis: 'x',
+          x: 690,
+          basePos: 690,
+          sweepAmp: 155,
+          sweepSpeed: 0.32,
+          width: 128,
+          phase: 1.5,
+          cycleDur: 14.0,
+          warnStart: 5.0,
+          activeStart: 7.8,
+          recedeStart: 12.2,
+          drainRate: 22,
+          state: 'clear',
+          intensity: 0,
+          countdown: 0,
+          label: 'PRESSURE FRONT'
+        },
+        {
+          id: 'DZ2',
+          axis: 'y',
+          y: 500,
+          basePos: 500,
+          sweepAmp: 46,
+          sweepSpeed: 0.28,
+          width: 98,
+          phase: 7.2,
+          cycleDur: 14.0,
+          warnStart: 5.2,
+          activeStart: 8.0,
+          recedeStart: 12.4,
+          drainRate: 20,
+          state: 'clear',
+          intensity: 0,
+          countdown: 0,
+          label: 'DEEP SURGE'
+        }
+      ];
+    }
+    return [
+      {
+        id: 'DZ1',
+        axis: 'x',
+        x: 685,
+        basePos: 685,
+        sweepAmp: 130,
+        sweepSpeed: 0.26,
+        width: 118,
+        phase: 2.0,
+        cycleDur: 15.0,
+        warnStart: 5.5,
+        activeStart: 8.5,
+        recedeStart: 13.0,
+        drainRate: 16,
+        state: 'clear',
+        intensity: 0,
+        countdown: 0,
+        label: 'PRESSURE GRADIENT'
+      }
+    ];
+  }
+
   function makePuzzleState(levelId) {
     const def = LEVELS[levelId] || LEVELS[1];
     return {
@@ -725,6 +834,9 @@
         depleted: false
       },
       dashRings: [],
+      depthZones: createDepthZones(activeLevel),
+      depthHazardActive: false,
+      depthHazardState: 'clear', // 'clear' | 'warn' | 'crushing'
       puzzle: makePuzzleState(activeLevel)
     };
   }
@@ -743,6 +855,9 @@
     state.reflectorPads = fresh.reflectorPads || [];
     state.kelp = buildKelpStrands(nextId);
     state.conduit = createConduitPath(nextId);
+    state.depthZones = createDepthZones(nextId);
+    state.depthHazardActive = false;
+    state.depthHazardState = 'clear';
     state.vents = nextId === 3
       ? [
           { x: 675, y: 660, radius: 14, phase: 0.5 },

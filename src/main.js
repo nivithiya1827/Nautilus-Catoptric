@@ -50,6 +50,7 @@
   const btnOpenAchPc = document.getElementById('btn-open-achievements-pc');
   const btnCloseAch = document.getElementById('btn-close-achievements');
   const celebrationVignette = document.getElementById('celebration-vignette');
+  const pressureVignette = document.getElementById('pressure-vignette');
   const beamChainEl = document.getElementById('beam-chain');
   const dockPodsEl = document.getElementById('dock-pods');
   const batStatusEl = document.getElementById('bat-status');
@@ -1291,6 +1292,65 @@
         state.dashRings.splice(i, 1);
       }
     }
+
+    // 8. Moving crushing depth gradient zones (telegraph -> active -> recede)
+    const zones = state.depthZones || [];
+    const activeTarget = activeRefl || rig;
+    let inCrushingZone = false;
+    let anyWarnZone = false;
+
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      const cyc = (state.time + z.phase) % z.cycleDur;
+      if (cyc < z.warnStart) {
+        z.state = 'clear';
+        z.intensity = G.lerp(z.intensity, 0, Math.min(1, dt * 4));
+        z.countdown = 0;
+      } else if (cyc < z.activeStart) {
+        z.state = 'warn';
+        z.intensity = G.lerp(z.intensity, 1, Math.min(1, dt * 6));
+        z.countdown = Math.max(0, z.activeStart - cyc);
+        anyWarnZone = true;
+      } else if (cyc < z.recedeStart) {
+        z.state = 'active';
+        z.intensity = G.lerp(z.intensity, 1, Math.min(1, dt * 5));
+        z.countdown = 0;
+      } else {
+        z.state = 'recede';
+        const rem = (z.cycleDur - cyc) / Math.max(0.1, z.cycleDur - z.recedeStart);
+        z.intensity = G.clamp(rem, 0, 1);
+        z.countdown = 0;
+      }
+
+      if (z.axis === 'x') {
+        z.x = z.basePos + Math.sin(state.time * z.sweepSpeed + z.phase) * z.sweepAmp;
+      } else {
+        z.y = z.basePos + Math.sin(state.time * z.sweepSpeed + z.phase) * z.sweepAmp;
+      }
+
+      if (!pz.solved && z.state === 'active' && z.intensity > 0.35) {
+        const half = z.width * 0.5;
+        const hit =
+          z.axis === 'x'
+            ? Math.abs(activeTarget.x - z.x) < half
+            : Math.abs(activeTarget.y - z.y) < half;
+        if (hit) {
+          inCrushingZone = true;
+          consumeBattery(z.drainRate * dt);
+          // Subtle hydrodynamic pushback nudge toward nearest safe edge
+          if (z.axis === 'x') {
+            const pushDir = activeTarget.x >= z.x ? 1 : -1;
+            activeTarget.vx += pushDir * 140 * dt;
+          } else {
+            const pushDir = activeTarget.y >= z.y ? 1 : -1;
+            activeTarget.vy += pushDir * 140 * dt;
+          }
+        }
+      }
+    }
+
+    state.depthHazardActive = inCrushingZone;
+    state.depthHazardState = inCrushingZone ? 'crushing' : anyWarnZone ? 'warn' : 'clear';
   }
 
   function syncHud() {
@@ -1336,7 +1396,10 @@
     }
     if (batStatusEl) {
       batStatusEl.classList.remove('draining', 'charging', 'low');
-      if (bat.depleted || totalBattery() < 28) {
+      if (state.depthHazardActive) {
+        batStatusEl.textContent = 'CRUSHING';
+        batStatusEl.classList.add('low');
+      } else if (bat.depleted || totalBattery() < 28) {
         batStatusEl.textContent = bat.depleted ? 'DEPLETED' : 'LOW POWER';
         batStatusEl.classList.add('low');
       } else if (bat.dashTimer > 0) {
@@ -1415,7 +1478,10 @@
       if (objRec) objRec.classList.toggle('done', pz.solved);
     }
 
-    statusBanner.classList.remove('warn');
+    statusBanner.classList.remove('warn', 'danger');
+    if (pressureVignette) {
+      pressureVignette.classList.toggle('visible', Boolean(state.depthHazardActive && !state.puzzle.solved));
+    }
     if (pz.solved) {
       const def = N.LEVELS[state.levelId] || N.LEVELS[1];
       statusBanner.classList.add('visible');
@@ -1472,6 +1538,12 @@
         }
       }
       if (celebrationVignette) celebrationVignette.classList.add('visible');
+    } else if (state.depthHazardActive) {
+      statusBanner.classList.add('visible', 'danger');
+      statusText.textContent = 'CRUSHING DEPTH — MOVE CLEAR OF PRESSURE FRONT';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else if (pz.lowReserveWarning) {
       const def = N.LEVELS[state.levelId] || N.LEVELS[1];
       statusBanner.classList.add('visible', 'warn');

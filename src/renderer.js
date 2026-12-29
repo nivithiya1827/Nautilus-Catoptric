@@ -1545,6 +1545,185 @@
     ctx.restore();
   }
 
+  function drawDepthGradients(ctx, state) {
+    const zones = state.depthZones || [];
+    if (!zones.length) return;
+    const ww = state.worldW || W;
+    const wh = state.worldH || H;
+    const t = state.time;
+
+    ctx.save();
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (z.state === 'clear' || z.intensity <= 0.01) continue;
+
+      const isWarn = z.state === 'warn';
+      const isActive = z.state === 'active';
+      const pulse = 0.72 + 0.28 * Math.sin(t * (isActive ? 7.5 : 4.5) + i * 1.4);
+      const half = z.width * 0.5;
+
+      if (z.axis === 'x') {
+        const x1 = z.x - half;
+        const x2 = z.x + half;
+
+        if (isWarn) {
+          // Telegraph warning corridor before crushing gradient arrives
+          ctx.fillStyle = 'rgba(255, 168, 68, ' + (0.09 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.fillRect(x1, 0, z.width, wh);
+
+          ctx.strokeStyle = 'rgba(255, 198, 96, ' + (0.68 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([10, 8]);
+          ctx.lineDashOffset = -t * 36;
+          ctx.beginPath();
+          ctx.moveTo(x1, 0);
+          ctx.lineTo(x1, wh);
+          ctx.moveTo(x2, 0);
+          ctx.lineTo(x2, wh);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Inward warning chevrons signaling danger zone compression
+          ctx.strokeStyle = 'rgba(255, 206, 108, ' + (0.55 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          for (let y = 120; y < wh - 110; y += 110) {
+            const drift = Math.sin(t * 5 + y * 0.03) * 5;
+            ctx.beginPath();
+            ctx.moveTo(x1 + 10 + drift, y - 9);
+            ctx.lineTo(x1 + 20 + drift, y);
+            ctx.lineTo(x1 + 10 + drift, y + 9);
+            ctx.moveTo(x2 - 10 - drift, y - 9);
+            ctx.lineTo(x2 - 20 - drift, y);
+            ctx.lineTo(x2 - 10 - drift, y + 9);
+            ctx.stroke();
+          }
+
+          // Top warning pill readout with live countdown
+          const labelY = 86;
+          ctx.font = '700 10px ui-monospace, Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(38, 18, 6, 0.86)';
+          ctx.strokeStyle = 'rgba(255, 192, 88, 0.78)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(z.x - 66, labelY - 10, 132, 20, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffd988';
+          ctx.fillText('\u26A0 PRESSURE IN ' + z.countdown.toFixed(1) + 's', z.x, labelY + 3.5);
+        } else {
+          // Active crushing depth gradient band (deep indigo -> crimson pressure core)
+          const g = ctx.createLinearGradient(x1, 0, x2, 0);
+          g.addColorStop(0.0, 'rgba(36, 12, 48, 0)');
+          g.addColorStop(0.18, 'rgba(128, 28, 64, ' + (0.28 * z.intensity).toFixed(3) + ')');
+          g.addColorStop(0.5, 'rgba(22, 6, 36, ' + (0.62 * z.intensity).toFixed(3) + ')');
+          g.addColorStop(0.82, 'rgba(128, 28, 64, ' + (0.28 * z.intensity).toFixed(3) + ')');
+          g.addColorStop(1.0, 'rgba(36, 12, 48, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(x1, 0, z.width, wh);
+
+          // Shimmering vertical crushing wave lines
+          ctx.strokeStyle = 'rgba(255, 118, 92, ' + (0.34 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 1.6;
+          for (let line = -1; line <= 1; line++) {
+            const lx = z.x + line * (half * 0.44);
+            ctx.beginPath();
+            for (let y = 0; y <= wh; y += 36) {
+              const wx = lx + Math.sin(y * 0.025 + t * 5.2 + line) * 7;
+              if (y === 0) ctx.moveTo(wx, y);
+              else ctx.lineTo(wx, y);
+            }
+            ctx.stroke();
+          }
+
+          // Pulsing coral boundary hazard rails
+          ctx.strokeStyle = 'rgba(255, 108, 84, ' + (0.62 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x1 + 2, 0);
+          ctx.lineTo(x1 + 2, wh);
+          ctx.moveTo(x2 - 2, 0);
+          ctx.lineTo(x2 - 2, wh);
+          ctx.stroke();
+
+          // Top danger badge
+          const labelY = 86;
+          ctx.font = '700 10px ui-monospace, Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(54, 10, 20, 0.9)';
+          ctx.strokeStyle = 'rgba(255, 102, 82, 0.85)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect(z.x - 68, labelY - 10, 136, 20, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ff9a88';
+          ctx.fillText('\u26A0 CRUSHING DEPTH', z.x, labelY + 3.5);
+        }
+      } else {
+        // Horizontal rising deep-pressure surge band
+        const y1 = z.y - half;
+        const y2 = z.y + half;
+        if (isWarn) {
+          ctx.fillStyle = 'rgba(255, 168, 68, ' + (0.09 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.fillRect(0, y1, ww, z.width);
+          ctx.strokeStyle = 'rgba(255, 198, 96, ' + (0.68 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([10, 8]);
+          ctx.lineDashOffset = -t * 36;
+          ctx.beginPath();
+          ctx.moveTo(0, y1);
+          ctx.lineTo(ww, y1);
+          ctx.moveTo(0, y2);
+          ctx.lineTo(ww, y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = '700 10px ui-monospace, Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(38, 18, 6, 0.86)';
+          ctx.strokeStyle = 'rgba(255, 192, 88, 0.78)';
+          ctx.beginPath();
+          ctx.roundRect(ww * 0.5 - 70, y1 + 8, 140, 20, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffd988';
+          ctx.fillText('\u26A0 SURGE IN ' + z.countdown.toFixed(1) + 's', ww * 0.5, y1 + 21.5);
+        } else {
+          const g = ctx.createLinearGradient(0, y1, 0, y2);
+          g.addColorStop(0.0, 'rgba(36, 12, 48, 0)');
+          g.addColorStop(0.2, 'rgba(128, 28, 64, ' + (0.28 * z.intensity).toFixed(3) + ')');
+          g.addColorStop(0.5, 'rgba(22, 6, 36, ' + (0.58 * z.intensity).toFixed(3) + ')');
+          g.addColorStop(0.8, 'rgba(128, 28, 64, ' + (0.28 * z.intensity).toFixed(3) + ')');
+          g.addColorStop(1.0, 'rgba(36, 12, 48, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, y1, ww, z.width);
+
+          ctx.strokeStyle = 'rgba(255, 108, 84, ' + (0.6 * z.intensity * pulse).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, y1 + 2);
+          ctx.lineTo(ww, y1 + 2);
+          ctx.moveTo(0, y2 - 2);
+          ctx.lineTo(ww, y2 - 2);
+          ctx.stroke();
+
+          ctx.font = '700 10px ui-monospace, Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(54, 10, 20, 0.9)';
+          ctx.strokeStyle = 'rgba(255, 102, 82, 0.85)';
+          ctx.beginPath();
+          ctx.roundRect(ww * 0.5 - 66, y1 + 8, 132, 20, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ff9a88';
+          ctx.fillText('\u26A0 DEEP SURGE', ww * 0.5, y1 + 21.5);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   function drawVignette(ctx, viewW, viewH) {
     const cx = viewW * 0.5;
     const cy = viewH * 0.5;
@@ -1596,7 +1775,8 @@
     // 7. Solid basalt trench walls, floor ridge, platforms & glowing power conduit
     drawTrenchRocks(ctx, state);
 
-    // 8. Expanding sonar ping waves & hydro-dash shockwave rings
+    // 8. Crushing depth gradient zones, sonar ping waves & hydro-dash shockwave rings
+    drawDepthGradients(ctx, state);
     drawSonarPulses(ctx, state.sonarPulses);
     drawDashRings(ctx, state.dashRings);
 
