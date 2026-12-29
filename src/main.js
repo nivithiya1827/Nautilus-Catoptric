@@ -10,6 +10,7 @@
   // HUD references
   const hudEyebrow = document.getElementById('hud-eyebrow');
   const hudLevelTitle = document.getElementById('hud-level-title');
+  const hudDifficulty = document.getElementById('hud-difficulty');
   const btnLvl1 = document.getElementById('btn-lvl-1');
   const btnLvl2 = document.getElementById('btn-lvl-2');
   const btnLvl3 = document.getElementById('btn-lvl-3');
@@ -36,8 +37,18 @@
   const pcUnlock = document.getElementById('pc-unlock');
   const pcUnlockText = document.getElementById('pc-unlock-text');
   const pcScore = document.getElementById('pc-score');
+  const pcReserve = document.getElementById('pc-reserve');
   const pcEnergy = document.getElementById('pc-energy');
   const pcTime = document.getElementById('pc-time');
+  const pcAchievements = document.getElementById('pc-achievements');
+  const achBackdrop = document.getElementById('achievements-backdrop');
+  const achModal = document.getElementById('achievements-modal');
+  const achGrid = document.getElementById('ach-grid');
+  const achCount = document.getElementById('ach-count');
+  const btnAchCount = document.getElementById('btn-ach-count');
+  const btnAchievements = document.getElementById('btn-achievements');
+  const btnOpenAchPc = document.getElementById('btn-open-achievements-pc');
+  const btnCloseAch = document.getElementById('btn-close-achievements');
   const celebrationVignette = document.getElementById('celebration-vignette');
   const beamChainEl = document.getElementById('beam-chain');
   const dockPodsEl = document.getElementById('dock-pods');
@@ -579,14 +590,59 @@
     });
   }
 
+  function renderAchievementsModal() {
+    const list = N.ACHIEVEMENTS || [];
+    const earned = state.achievements || [];
+    if (achCount) achCount.textContent = earned.length + ' / ' + list.length;
+    if (btnAchCount) btnAchCount.textContent = earned.length + '/' + list.length;
+    if (!achGrid) return;
+    achGrid.innerHTML = '';
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      const has = earned.indexOf(a.id) !== -1;
+      const card = document.createElement('div');
+      card.className = 'ach-card' + (has ? ' earned' : '');
+      card.innerHTML =
+        '<div class="ach-icon">' + a.icon + '</div>' +
+        '<div class="ach-body">' +
+          '<div class="ach-name">' + a.title + '</div>' +
+          '<div class="ach-desc">' + a.desc + '</div>' +
+        '</div>' +
+        '<div class="ach-state">' + (has ? 'UNLOCKED' : 'LOCKED') + '</div>';
+      achGrid.appendChild(card);
+    }
+  }
+
+  function openAchievementsModal() {
+    renderAchievementsModal();
+    if (achBackdrop) achBackdrop.classList.add('visible');
+    if (achModal) achModal.classList.add('visible');
+  }
+
+  function closeAchievementsModal() {
+    if (achBackdrop) achBackdrop.classList.remove('visible');
+    if (achModal) achModal.classList.remove('visible');
+  }
+
+  if (btnAchievements) btnAchievements.addEventListener('click', openAchievementsModal);
+  if (btnOpenAchPc) btnOpenAchPc.addEventListener('click', openAchievementsModal);
+  if (btnCloseAch) btnCloseAch.addEventListener('click', closeAchievementsModal);
+  if (achBackdrop) achBackdrop.addEventListener('click', closeAchievementsModal);
+
   function syncLevelChrome() {
     const def = N.LEVELS[state.levelId] || N.LEVELS[1];
     if (hudEyebrow) hudEyebrow.textContent = def.eyebrow;
     if (hudLevelTitle) hudLevelTitle.textContent = def.title;
+    if (hudDifficulty) {
+      const diff = (def.difficulty || 'BEGINNER').toLowerCase();
+      hudDifficulty.textContent = def.difficulty || 'BEGINNER';
+      hudDifficulty.className = 'diff-badge ' + diff;
+    }
     if (objR1Text) objR1Text.innerHTML = def.objectives[0];
     if (objR2Text) objR2Text.innerHTML = def.objectives[1];
     if (objRecText) objRecText.innerHTML = def.objectives[2];
     buildReflectorDock();
+    renderAchievementsModal();
 
     const l2Unlocked = state.maxUnlockedLevel >= 2;
     const l3Unlocked = state.maxUnlockedLevel >= 3;
@@ -1056,8 +1112,12 @@
     }
 
     const validPuzzleHit = allConcentrated && reflCount >= reqRefls;
+    const minBatPct = def.minBatteryPct || 0;
+    const reservePct = Math.round((totalBattery() / 200) * 100);
+    const hasEnoughBattery = reservePct >= minBatPct;
     pz.lowFluxWarning = anyLowFlux;
     pz.needsBothWarning = beam.hitsReceiver && !anyLowFlux && (!allRecsHit || reflCount < reqRefls);
+    pz.lowReserveWarning = validPuzzleHit && !hasEnoughBattery && !pz.solved;
 
     if (!pz.solved) {
       pz.elapsed += dt;
@@ -1074,7 +1134,8 @@
       const concentrated = Boolean(hitInfo && hitInfo.flux >= minFlux);
 
       if (concentrated && reflCount >= reqRefls) {
-        rObj.charge = G.clamp(rObj.charge + 0.54 * dt, 0, 1);
+        const cap = hasEnoughBattery ? 1 : 0.96;
+        rObj.charge = G.clamp(rObj.charge + 0.54 * dt, 0, cap);
       } else if (hitInfo && !concentrated && !pz.solved) {
         // Low-flux hit teases charge at 38% until player repositions reflectors closer
         rObj.charge = G.lerp(rObj.charge, 0.38, Math.min(1, dt * 4));
@@ -1097,7 +1158,7 @@
       );
     }
 
-    if (validPuzzleHit && avgCharge >= 0.995 && !pz.solved) {
+    if (validPuzzleHit && hasEnoughBattery && avgCharge >= 0.995 && !pz.solved) {
       for (let i = 0; i < receivers.length; i++) {
         receivers[i].charge = 1;
         receivers[i].completed = true;
@@ -1105,14 +1166,34 @@
       pz.solved = true;
       pz.solveTime = pz.elapsed;
       pz.solvedFlux = beam.deliveredFlux || 0;
+      pz.solvedReservePct = reservePct;
       pz.energyCollected = Math.round(
         pz.energyTarget * (0.75 + 0.45 * pz.solvedFlux)
       );
       const speedBonus = Math.round(Math.max(0, def.parTime * 1.8 - pz.solveTime) * 18);
       const fluxBonus = Math.round(pz.solvedFlux * 650);
-      const batEfficiencyBonus = strategicBat ? Math.round((totalBattery() / 200) * 450) : 0;
+      const batEfficiencyBonus = Math.round((totalBattery() / 200) * 450);
       pz.score = def.baseScore + fluxBonus + speedBonus + batEfficiencyBonus;
       pz.stars = pz.score >= def.baseScore + 780 ? 3 : pz.score >= def.baseScore + 460 ? 2 : 1;
+
+      // Unlock Achievements
+      const newlyEarned = [];
+      function grantAch(id) {
+        if (state.achievements.indexOf(id) === -1) {
+          state.achievements.push(id);
+          newlyEarned.push(id);
+        }
+      }
+      if (state.levelId === 1) grantAch('first_light');
+      if (state.levelId === 2) grantAch('arch_navigator');
+      if (state.levelId === 3) grantAch('twin_master');
+      if (reservePct >= 75) grantAch('energy_saver');
+      if (pz.solveTime <= def.parTime) grantAch('speed_diver');
+      pz.newlyEarnedAchievements = newlyEarned;
+      if (newlyEarned.length > 0) {
+        N.saveAchievements(state.achievements);
+        renderAchievementsModal();
+      }
 
       if (state.levelId === 1 && state.maxUnlockedLevel < 2) {
         state.maxUnlockedLevel = 2;
@@ -1156,7 +1237,7 @@
     sub.x = sub.baseX + Math.sin(state.time * 0.22) * 14;
     sub.y = sub.baseY + Math.sin(state.time * 0.42) * 6;
     sub.propPhase += dt * 4.8;
-    const targetBeacon = rec.completed ? 1 : rec.charge * 0.85;
+    const targetBeacon = pz.solved ? 1 : avgCharge * 0.85;
     sub.beaconPower = G.lerp(sub.beaconPower, targetBeacon, Math.min(1, dt * 3));
 
     // 6. Ambient marine snow & rising bubbles
@@ -1370,12 +1451,35 @@
         if (btnNextLevel) {
           btnNextLevel.textContent = state.levelId < 3 ? 'Next Level \u2192' : 'Play Level 1';
         }
+        if (pcReserve) {
+          pcReserve.textContent = (pz.solvedReservePct !== undefined ? pz.solvedReservePct : Math.round((totalBattery() / 200) * 100)) + '%';
+        }
+        if (pcAchievements) {
+          const newList = pz.newlyEarnedAchievements || [];
+          pcAchievements.innerHTML = '';
+          for (let i = 0; i < newList.length; i++) {
+            const defA = (N.ACHIEVEMENTS || []).find(function (a) { return a.id === newList[i]; });
+            if (!defA) continue;
+            const pill = document.createElement('span');
+            pill.className = 'pc-ach-pill';
+            pill.textContent = defA.icon + ' ' + defA.title;
+            pcAchievements.appendChild(pill);
+          }
+        }
         if (!countUpShown) {
           countUpShown = true;
           animateCompletionStats(pz.score, pz.energyCollected, pz.solveTime || 0, pz.stars);
         }
       }
       if (celebrationVignette) celebrationVignette.classList.add('visible');
+    } else if (pz.lowReserveWarning) {
+      const def = N.LEVELS[state.levelId] || N.LEVELS[1];
+      statusBanner.classList.add('visible', 'warn');
+      statusText.textContent =
+        'RESERVE LOW — RECHARGE TO \u2265 ' + (def.minBatteryPct || 0) + '% BATTERY TO COMPLETE';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else if (pz.lowFluxWarning) {
       statusBanner.classList.add('visible', 'warn');
       statusText.textContent = 'LOW FLUX — POSITION REFLECTORS CLOSER TO CONCENTRATE LIGHT';

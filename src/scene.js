@@ -308,19 +308,23 @@
       id: 1,
       title: 'The Trench Gate',
       eyebrow: 'LEVEL 1 · 3,840 M',
+      difficulty: 'BEGINNER',
+      minBatteryPct: 20,
       baseScore: 1000,
       parTime: 22,
       energyTarget: 750,
       objectives: [
         'Strike Reflector <strong>R1</strong>',
         'Bounce light onto <strong>R2</strong>',
-        'Energize <strong>Solar Receiver</strong>'
+        'Lock &ge; <strong>20%</strong> battery reserve'
       ]
     },
     2: {
       id: 2,
       title: 'The Abyssal Arch',
       eyebrow: 'LEVEL 2 · 4,210 M',
+      difficulty: 'INTERMEDIATE',
+      minBatteryPct: 30,
       worldW: 1280,
       worldH: 720,
       baseScore: 1500,
@@ -330,13 +334,15 @@
       objectives: [
         'Strike Reflector <strong>R1</strong>',
         'Thread arch to <strong>R2</strong>',
-        'Energize <strong>Solar Receiver</strong>'
+        'Lock &ge; <strong>30%</strong> battery reserve'
       ]
     },
     3: {
       id: 3,
       title: 'The Twin Basins',
       eyebrow: 'LEVEL 3 · 5,180 M',
+      difficulty: 'EXPERT',
+      minBatteryPct: 40,
       worldW: 1600,
       worldH: 900,
       baseScore: 2200,
@@ -348,10 +354,34 @@
       objectives: [
         'Align <strong>R1</strong> to Splitter <strong>R2</strong>',
         'Keep flux &ge; <strong>36%</strong> on <strong>S1</strong> &amp; <strong>S2</strong>',
-        'Conserve <strong>Battery</strong> &amp; lock both'
+        'Lock &ge; <strong>40%</strong> battery reserve'
       ]
     }
   };
+
+  const ACHIEVEMENTS = [
+    { id: 'first_light', icon: '\u2728', title: 'First Light', desc: 'Complete Level 1: The Trench Gate' },
+    { id: 'arch_navigator', icon: '\u2693', title: 'Arch Navigator', desc: 'Complete Level 2 & unlock Level 3' },
+    { id: 'twin_master', icon: '\u2600', title: 'Twin Basins Master', desc: 'Energize both receivers in Level 3' },
+    { id: 'energy_saver', icon: '\u26A1', title: 'Energy Saver', desc: 'Finish any level with \u2265 75% battery reserve' },
+    { id: 'speed_diver', icon: '\u23F1', title: 'Speed Diver', desc: 'Finish any level under par time' }
+  ];
+
+  function loadAchievements() {
+    try {
+      const raw = global.localStorage.getItem('nautilus_catoptric_achievements_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function saveAchievements(list) {
+    try {
+      global.localStorage.setItem('nautilus_catoptric_achievements_v1', JSON.stringify(list));
+    } catch (err) {}
+  }
 
   function createDefaultEntities(levelId) {
     if (levelId === 3) {
@@ -641,6 +671,7 @@
       worldW: def.worldW || 1280,
       worldH: def.worldH || 720,
       maxUnlockedLevel: loadMaxUnlockedLevel(),
+      achievements: loadAchievements(),
       trench,
       colliders,
       reflectorPads: entities.reflectorPads || [],
@@ -776,9 +807,11 @@
   }
 
   N.LEVELS = LEVELS;
+  N.ACHIEVEMENTS = ACHIEVEMENTS;
   N.createInitialState = createInitialState;
   N.loadLevel = loadLevel;
   N.resetSceneEntities = resetSceneEntities;
   N.alignReflectorsToSolution = alignReflectorsToSolution;
   N.saveMaxUnlockedLevel = saveMaxUnlockedLevel;
+  N.saveAchievements = saveAchievements;
 })(window);
