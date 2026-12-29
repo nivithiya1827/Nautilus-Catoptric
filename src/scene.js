@@ -189,8 +189,9 @@
           targetY: r1Pos.y,
           vx: 0,
           vy: 0,
-          angle: idealR1,
-          targetAngle: idealR1,
+          // Slightly tilted off ideal so the player aligns BOTH R1 and R2!
+          angle: idealR1 - 0.085,
+          targetAngle: idealR1 - 0.085,
           angVel: 0,
           halfLength: 56,
           handleDist: 72,
@@ -282,7 +283,17 @@
       drag: null, // { mode: 'move'|'rotate', id, offsetX, offsetY, angleOffset }
       pointerWorld: { x: entities.reflectors[0].x, y: entities.reflectors[0].y, active: false },
       autoAlignActive: false,
-      precisionMode: false
+      precisionMode: false,
+      puzzle: {
+        id: 1,
+        title: 'The Trench Gate',
+        elapsed: 0,
+        solveTime: null,
+        solvedFlux: 0,
+        needsBothWarning: false,
+        solved: false,
+        celebrateFlash: 0
+      }
     };
   }
 
@@ -294,6 +305,16 @@
     state.selectedId = 'rig';
     state.drag = null;
     state.autoAlignActive = false;
+    state.puzzle = {
+      id: 1,
+      title: 'The Trench Gate',
+      elapsed: 0,
+      solveTime: null,
+      solvedFlux: 0,
+      needsBothWarning: false,
+      solved: false,
+      celebrateFlash: 0
+    };
     state.sonarPulses.push({ x: state.rig.x, y: state.rig.y, r: 10, maxR: 540, alpha: 0.7 });
   }
 

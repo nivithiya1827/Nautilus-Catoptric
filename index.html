@@ -12,9 +12,19 @@
 
     <!-- Top-left minimal diegetic title plate -->
     <header class="hud-plate hud-title">
-      <div class="eyebrow">SECTOR VII &middot; 3,840 M</div>
-      <h1>Nautilus Catoptric</h1>
+      <div class="eyebrow">PUZZLE 01 &middot; 3,840 M</div>
+      <h1>The Trench Gate</h1>
     </header>
+
+    <!-- Compact beginner objective checklist -->
+    <section class="hud-plate hud-objectives" aria-label="Puzzle objectives">
+      <div class="obj-heading">OBJECTIVE &middot; ALIGN BOTH REFLECTORS</div>
+      <ul class="obj-list">
+        <li id="obj-r1" class="obj-item"><span class="obj-check"></span>Strike Reflector <strong>R1</strong></li>
+        <li id="obj-r2" class="obj-item"><span class="obj-check"></span>Bounce light onto <strong>R2</strong></li>
+        <li id="obj-rec" class="obj-item"><span class="obj-check"></span>Energize <strong>Solar Receiver</strong></li>
+      </ul>
+    </section>
 
     <!-- Top-right optical telemetry -->
     <aside class="hud-plate hud-telemetry" aria-live="polite">
@@ -47,6 +57,22 @@
       <span class="status-dot"></span>
       <span id="status-text">SOLAR CONDUIT ENERGIZED</span>
     </div>
+
+    <!-- Puzzle complete celebration toast card -->
+    <div id="puzzle-complete" class="puzzle-complete" role="status" aria-live="polite">
+      <div class="pc-badge">PUZZLE 01 COMPLETE</div>
+      <h2>The Trench Gate Energized</h2>
+      <p class="pc-subtitle">Sunlight locked through both reflectors into the Solar Receiver.</p>
+      <div class="pc-stats">
+        <div><span>TIME</span><strong id="pc-time">0.0s</strong></div>
+        <div><span>FLUX</span><strong id="pc-flux">0%</strong></div>
+        <div><span>REFLECTORS</span><strong id="pc-refls">2 / 2</strong></div>
+      </div>
+      <button id="btn-replay" type="button">Play Again</button>
+    </div>
+
+    <!-- Subtle screen-edge energy bloom when puzzle completes -->
+    <div id="celebration-vignette" class="celebration-vignette" aria-hidden="true"></div>
 
     <!-- Bottom control legend & quick actions -->
     <footer class="hud-bar">

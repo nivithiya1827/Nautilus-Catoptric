@@ -879,6 +879,35 @@
       }
     }
 
+    // Subtle pulsing beginner hint ring on the next reflector needing alignment
+    const beamRefls = state.beam ? state.beam.reflectorsHit : null;
+    const puzzleSolved = state.puzzle && state.puzzle.solved;
+    const needsAttention =
+      !puzzleSolved &&
+      beamRefls &&
+      ((r.id === 'R1' && !beamRefls.has('R1')) ||
+        (r.id === 'R1' && beamRefls.has('R1') && !beamRefls.has('R2')) ||
+        (r.id === 'R2' && beamRefls.has('R1') && beamRefls.has('R2') && !state.receiver.receiving));
+
+    if (needsAttention) {
+      const hp = 0.35 + 0.35 * Math.sin(state.time * 4.2);
+      ctx.strokeStyle = 'rgba(255, 224, 132, ' + hp.toFixed(3) + ')';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r.handleDist + 11 + Math.sin(state.time * 4.2) * 3, -0.55, 0.55);
+      ctx.stroke();
+
+      // Tiny clockwise/chevron hint arrow right beside the golden rotation handle
+      const ax = r.handleDist + 16;
+      ctx.fillStyle = 'rgba(255, 228, 142, ' + (0.45 + hp * 0.55).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(ax, 10);
+      ctx.lineTo(ax - 5, 2);
+      ctx.lineTo(ax + 5, 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     // Backlight halo when energized by beam
     if (lit > 0.05) {
       const hg = ctx.createRadialGradient(0, 0, 8, 0, 0, 74);

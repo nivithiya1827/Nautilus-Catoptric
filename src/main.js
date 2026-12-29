@@ -15,6 +15,15 @@
   const hudAngle = document.getElementById('hud-angle');
   const statusBanner = document.getElementById('status-banner');
   const statusText = document.getElementById('status-text');
+  const objR1 = document.getElementById('obj-r1');
+  const objR2 = document.getElementById('obj-r2');
+  const objRec = document.getElementById('obj-rec');
+  const puzzleCompleteCard = document.getElementById('puzzle-complete');
+  const pcTime = document.getElementById('pc-time');
+  const pcFlux = document.getElementById('pc-flux');
+  const pcRefls = document.getElementById('pc-refls');
+  const celebrationVignette = document.getElementById('celebration-vignette');
+  const btnReplay = document.getElementById('btn-replay');
   const btnAlign = document.getElementById('btn-align');
   const btnReset = document.getElementById('btn-reset');
   const btnAudio = document.getElementById('btn-audio');
@@ -329,6 +338,12 @@
     N.resetSceneEntities(state);
   });
 
+  if (btnReplay) {
+    btnReplay.addEventListener('click', function () {
+      N.resetSceneEntities(state);
+    });
+  }
+
   btnAudio.addEventListener('click', function () {
     audio.toggle();
     updateAudioButton();
@@ -609,17 +624,51 @@
       state.lightSparks.splice(0, state.lightSparks.length - 90);
     }
 
-    // 4. Solar receiver charging & completion state
+    // 4. First Puzzle progression & Solar Receiver charging (requires BOTH R1 & R2)
     const rec = state.receiver;
+    const pz = state.puzzle;
+    const reflCount = beam.reflectorsHit.size;
+    const validPuzzleHit = beam.hitsReceiver && reflCount >= 2;
     rec.receiving = beam.hitsReceiver;
-    if (rec.receiving) {
-      const boost = beam.bounceCount >= 2 ? 0.56 : 0.42;
-      rec.charge = G.clamp(rec.charge + boost * dt, 0, 1);
+    pz.needsBothWarning = beam.hitsReceiver && reflCount < 2;
+
+    if (!pz.solved) {
+      pz.elapsed += dt;
+    }
+    if (pz.celebrateFlash > 0) {
+      pz.celebrateFlash = Math.max(0, pz.celebrateFlash - dt);
+    }
+
+    if (validPuzzleHit) {
+      rec.charge = G.clamp(rec.charge + 0.56 * dt, 0, 1);
       if (rec.charge >= 1 && !rec.completed) {
         rec.completed = true;
+        pz.solved = true;
+        pz.solveTime = pz.elapsed;
+        pz.solvedFlux = beam.deliveredFlux || 0;
+        pz.celebrateFlash = 1.2;
         audio.playReceiverComplete();
-        state.sonarPulses.push({ x: rec.x, y: rec.y, r: 26, maxR: 720, alpha: 0.78 });
+        state.sonarPulses.push({ x: rec.x, y: rec.y, r: 24, maxR: 780, alpha: 0.85 });
+        state.sonarPulses.push({ x: state.submarine.x, y: state.submarine.y - 24, r: 20, maxR: 640, alpha: 0.65 });
+        // Celebratory rising bioluminescent burst from the Solar Receiver!
+        for (let b = 0; b < 36; b++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 55 + Math.random() * 145;
+          state.lightSparks.push({
+            x: rec.x,
+            y: rec.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 35,
+            r: 1.8 + Math.random() * 3.0,
+            alpha: 1,
+            rgb: b % 2 === 0 ? '110, 255, 224' : '255, 232, 148',
+            life: 0.9 + Math.random() * 0.9
+          });
+        }
       }
+    } else if (pz.needsBothWarning && !rec.completed) {
+      // Tease up to 24% so the player clearly sees sunlight hitting, yet knows both mirrors are needed
+      rec.charge = G.lerp(rec.charge, 0.24, Math.min(1, dt * 4));
     } else if (!rec.completed) {
       rec.charge = G.clamp(rec.charge - 0.14 * dt, 0, 1);
     }
@@ -698,21 +747,43 @@
     const deg = (((activeRad * 180) / Math.PI + 180) % 360 + 360) % 360 - 180;
     hudAngle.textContent = deg.toFixed(1) + '\u00B0';
 
-    if (state.receiver.completed) {
+    // Sync live 3-step objective checklist
+    const hasR1 = Boolean(beam && beam.reflectorsHit.has('R1'));
+    const hasR2 = Boolean(beam && beam.reflectorsHit.has('R2'));
+    const pz = state.puzzle;
+    if (objR1) objR1.classList.toggle('done', hasR1 || pz.solved);
+    if (objR2) objR2.classList.toggle('done', (hasR1 && hasR2) || pz.solved);
+    if (objRec) objRec.classList.toggle('done', pz.solved);
+
+    statusBanner.classList.remove('warn');
+    if (pz.solved) {
       statusBanner.classList.add('visible');
       statusText.textContent =
-        beam && beam.hitsReceiver && beam.bounceCount >= 2
-          ? '2-BOUNCE HARMONIC LOCK · ' + Math.round((beam.deliveredFlux || 0) * 100) + '% FLUX'
-          : 'SOLAR CONDUIT ENERGIZED';
+        beam && beam.hitsReceiver && beam.reflectorsHit.size >= 2
+          ? 'SUNLIGHT LOCKED · ' + Math.round((beam.deliveredFlux || 0) * 100) + '% FLUX'
+          : 'PUZZLE 01 SOLVED · CONDUIT ENERGIZED';
+      if (puzzleCompleteCard) {
+        puzzleCompleteCard.classList.add('visible');
+        pcTime.textContent = (pz.solveTime || 0).toFixed(1) + 's';
+        pcFlux.textContent = Math.round((pz.solvedFlux || 0) * 100) + '%';
+        pcRefls.textContent = '2 / 2';
+      }
+      if (celebrationVignette) celebrationVignette.classList.add('visible');
+    } else if (pz.needsBothWarning) {
+      statusBanner.classList.add('visible', 'warn');
+      statusText.textContent = 'ROUTE SUNLIGHT THROUGH BOTH R1 & R2';
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else if (state.receiver.receiving) {
       statusBanner.classList.add('visible');
       const fluxPct = Math.round((beam.deliveredFlux || 0) * 100);
-      statusText.textContent =
-        beam.bounceCount >= 2
-          ? 'CHARGING VIA ' + beam.bounceCount + ' REFLECTORS · ' + fluxPct + '% FLUX'
-          : 'RECEIVER CHARGING · ' + fluxPct + '% FLUX';
+      statusText.textContent = 'CHARGING SOLAR RECEIVER · ' + fluxPct + '% FLUX';
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else {
       statusBanner.classList.remove('visible');
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
     }
   }
 

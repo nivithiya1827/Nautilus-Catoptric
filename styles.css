@@ -87,6 +87,202 @@ body {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 
+/* Compact beginner objective card */
+.hud-objectives {
+  top: 86px;
+  left: 18px;
+  padding: 9px 13px 10px;
+  min-width: 214px;
+}
+
+.obj-heading {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--brass-bright);
+  opacity: 0.85;
+  margin-bottom: 6px;
+}
+
+.obj-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.obj-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  transition: color 220ms ease;
+}
+
+.obj-item strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.obj-check {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(242, 199, 119, 0.45);
+  background: transparent;
+  flex-shrink: 0;
+  transition: background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.obj-item.done {
+  color: var(--biolum-teal);
+}
+
+.obj-item.done strong {
+  color: #c2ffef;
+}
+
+.obj-item.done .obj-check {
+  border-color: var(--biolum-teal);
+  background: var(--biolum-teal);
+  box-shadow: 0 0 9px rgba(46, 242, 194, 0.72);
+}
+
+.status-banner.warn {
+  background: rgba(46, 28, 8, 0.84);
+  border-color: rgba(242, 199, 119, 0.55);
+  color: var(--brass-bright);
+  box-shadow: 0 0 22px rgba(242, 199, 119, 0.2);
+}
+
+.status-banner.warn .status-dot {
+  background: var(--brass-bright);
+  box-shadow: 0 0 10px var(--brass-bright);
+}
+
+/* Puzzle complete celebration card */
+.puzzle-complete {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%) translateY(18px) scale(0.96);
+  width: min(370px, calc(100vw - 36px));
+  padding: 16px 20px 15px;
+  text-align: center;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(6, 36, 44, 0.90), rgba(3, 18, 28, 0.92));
+  border: 1px solid rgba(46, 242, 194, 0.58);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.55),
+    0 0 38px rgba(46, 242, 194, 0.24),
+    inset 0 1px 0 rgba(182, 255, 238, 0.3);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 380ms ease, transform 380ms cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+
+.puzzle-complete.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.pc-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--biolum-teal);
+  background: rgba(46, 242, 194, 0.14);
+  border: 1px solid rgba(46, 242, 194, 0.42);
+  margin-bottom: 6px;
+}
+
+.puzzle-complete h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: #f4fffb;
+}
+
+.pc-subtitle {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: rgba(208, 240, 234, 0.78);
+}
+
+.pc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 8px 6px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(242, 199, 119, 0.2);
+}
+
+.pc-stats span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.pc-stats strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--brass-bright);
+}
+
+#btn-replay {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 8px 20px;
+  border-radius: 999px;
+  color: #041d22;
+  font-weight: 700;
+  background: linear-gradient(90deg, #f2c777, #2ef2c2);
+  border: none;
+  box-shadow: 0 0 20px rgba(46, 242, 194, 0.35);
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+#btn-replay:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+#btn-replay:active {
+  transform: translateY(0);
+}
+
+.celebration-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 110px rgba(46, 242, 194, 0.36);
+  transition: opacity 700ms ease;
+}
+
+.celebration-vignette.visible {
+  opacity: 1;
+}
+
 .hud-telemetry {
   right: 18px;
   display: flex;
