@@ -905,6 +905,59 @@ body {
   margin-top: 1px;
 }
 
+.dash-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(242, 199, 119, 0.14);
+}
+
+.dash-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--prism-cyan);
+  width: 30px;
+}
+
+.dash-pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.dash-pip {
+  height: 7px;
+  flex: 1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(124, 244, 255, 0.25);
+  transition: all 180ms ease;
+}
+
+.dash-pip.full {
+  background: linear-gradient(90deg, #2ef2c2, #7cf4ff);
+  border-color: rgba(168, 252, 255, 0.85);
+  box-shadow: 0 0 9px rgba(124, 244, 255, 0.55);
+}
+
+.dash-pip.charging {
+  background: rgba(242, 199, 119, 0.28);
+  border-color: rgba(242, 199, 119, 0.55);
+}
+
+.dash-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--prism-cyan);
+  width: 24px;
+  text-align: right;
+}
+
 .bat-hints kbd {
   padding: 0px 4px;
   border-radius: 3px;

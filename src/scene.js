@@ -916,6 +916,10 @@
       battery: {
         cellA: 100, // 0..100
         cellB: 100, // 0..100
+        dashCharges: 3, // max 3 rapid-reposition dash pips
+        dashMaxCharges: 3,
+        dashRegenTimer: 0,
+        shieldGrace: 0, // brief hydro-shield grace after dashing out of pressure zone
         boosting: false,
         dashCooldown: 0,
         dashTimer: 0,
@@ -924,6 +928,7 @@
         depleted: false
       },
       dashRings: [],
+      dashTrails: [],
       depthZones: createDepthZones(activeLevel),
       movingObstacles: createMovingObstacles(activeLevel),
       depthHazardActive: false,
@@ -974,9 +979,14 @@
     state.prevHitIds = new Set();
     state.lightSparks = [];
     state.dashRings = [];
+    state.dashTrails = [];
     state.battery = {
       cellA: 100,
       cellB: 100,
+      dashCharges: 3,
+      dashMaxCharges: 3,
+      dashRegenTimer: 0,
+      shieldGrace: 0,
       boosting: false,
       dashCooldown: 0,
       dashTimer: 0,

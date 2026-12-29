@@ -1483,6 +1483,30 @@
     ctx.restore();
   }
 
+  function drawDashTrails(ctx, trails) {
+    if (!trails || !trails.length) return;
+    ctx.save();
+    for (let i = 0; i < trails.length; i++) {
+      const tr = trails[i];
+      ctx.save();
+      ctx.translate(tr.x, tr.y);
+      ctx.rotate(tr.angle || 0);
+      ctx.strokeStyle = 'rgba(124, 248, 255, ' + tr.alpha.toFixed(3) + ')';
+      ctx.lineWidth = 2.4;
+      if (tr.kind === 'reflector') {
+        ctx.beginPath();
+        ctx.roundRect(-tr.halfLen, -5, tr.halfLen * 2, 10, 4);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function drawMarineParticles(ctx, state) {
     const beamSegs = state.beam ? state.beam.segments : [];
 
@@ -1872,9 +1896,10 @@
     // 7. Solid basalt trench walls, floor ridge, platforms & glowing power conduit
     drawTrenchRocks(ctx, state);
 
-    // 8. Crushing depth gradient zones, moving ballast obstacles & sonar/dash rings
+    // 8. Crushing depth gradient zones, moving ballast obstacles & dash FX
     drawDepthGradients(ctx, state);
     drawMovingObstacles(ctx, state);
+    drawDashTrails(ctx, state.dashTrails);
     drawSonarPulses(ctx, state.sonarPulses);
     drawDashRings(ctx, state.dashRings);
 

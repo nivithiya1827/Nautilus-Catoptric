@@ -58,6 +58,8 @@
   const batFillB = document.getElementById('bat-fill-b');
   const batPctA = document.getElementById('bat-pct-a');
   const batPctB = document.getElementById('bat-pct-b');
+  const dashPipsEl = document.getElementById('dash-pips');
+  const dashCountEl = document.getElementById('dash-count');
   const btnReplay = document.getElementById('btn-replay');
   const btnNextLevel = document.getElementById('btn-next-level');
   const btnAlign = document.getElementById('btn-align');
@@ -112,8 +114,15 @@
 
   function triggerDash(dirX, dirY) {
     const bat = state.battery;
-    const DASH_COST = 24;
-    if (bat.dashCooldown > 0 || bat.depleted || totalBattery() < 8) return false;
+    const DASH_COST = 20;
+    if (
+      bat.dashCooldown > 0 ||
+      bat.depleted ||
+      bat.dashCharges < 1 ||
+      totalBattery() < 8
+    ) {
+      return false;
+    }
 
     const target =
       state.selectedId !== 'rig'
@@ -132,18 +141,20 @@
     }
 
     consumeBattery(DASH_COST);
-    bat.dashCooldown = 0.42;
-    bat.dashTimer = 0.24;
-    target.vx += dx * 610;
-    target.vy += dy * 610;
+    bat.dashCharges = Math.max(0, bat.dashCharges - 1);
+    bat.dashCooldown = 0.34;
+    bat.dashTimer = 0.26;
+    bat.shieldGrace = 0.35; // Brief hydro-shield grace for dodging out of crushing depth zones
+    target.vx += dx * 680;
+    target.vy += dy * 680;
     state.autoAlignActive = false;
 
     state.dashRings.push({
       x: target.x,
       y: target.y,
       r: 18,
-      maxR: 92,
-      alpha: 0.9
+      maxR: 98,
+      alpha: 0.92
     });
     for (let i = 0; i < 12; i++) {
       state.thrusterBubbles.push({
@@ -156,6 +167,47 @@
       });
     }
     return true;
+  }
+
+  function tryDashToPad(wx, wy) {
+    const pads = state.reflectorPads || [];
+    if (!pads.length || state.selectedId === 'rig') return false;
+    const bat = state.battery;
+    if (bat.depleted || bat.dashCharges < 1 || totalBattery() < 10) return false;
+    const refl = state.reflectors.find(function (r) { return r.id === state.selectedId; });
+    if (!refl) return false;
+
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
+      if (Math.hypot(wx - p.x, wy - p.y) <= 34) {
+        const destX = p.x;
+        const destY = p.y - 148;
+        const dist = Math.hypot(destX - refl.x, destY - refl.y);
+        const cost = G.clamp(12 + dist * 0.045, 14, 34);
+        consumeBattery(cost);
+        bat.dashCharges = Math.max(0, bat.dashCharges - 1);
+        bat.dashTimer = 0.28;
+        bat.shieldGrace = 0.35;
+        state.autoAlignActive = false;
+
+        // Leave cyan slipstream ghost behind before rapid snap
+        state.dashTrails.push({
+          x: refl.x,
+          y: refl.y,
+          angle: refl.angle,
+          halfLen: refl.halfLength,
+          kind: 'reflector',
+          alpha: 0.72
+        });
+        refl.targetX = destX;
+        refl.targetY = destY;
+        refl.x = G.lerp(refl.x, destX, 0.55);
+        refl.y = G.lerp(refl.y, destY, 0.55);
+        state.dashRings.push({ x: destX, y: destY, r: 14, maxR: 88, alpha: 0.85 });
+        return true;
+      }
+    }
+    return false;
   }
 
   const state = N.createInitialState();
@@ -345,6 +397,11 @@
         updateCursor();
         return;
       }
+    }
+
+    // Clicking a brass pad while a reflector is selected triggers a Rapid Reposition Dash!
+    if (!isRightButton && tryDashToPad(pt.x, pt.y)) {
+      return;
     }
 
     // Clicking open water selects the rig and aims directly there
@@ -809,6 +866,20 @@
     const strategicBat = Boolean(levelDef.strategicBattery);
     bat.dashCooldown = Math.max(0, bat.dashCooldown - dt);
     bat.dashTimer = Math.max(0, bat.dashTimer - dt);
+    bat.shieldGrace = Math.max(0, bat.shieldGrace - dt);
+
+    // Regenerate dash charges outside crushing depth zones (faster with active solar light!)
+    if (!state.depthHazardActive && bat.dashCharges < bat.dashMaxCharges) {
+      const solarLit = Boolean(state.beam && (state.beam.reflectorsHit.size > 0 || state.beam.hitsReceiver));
+      const regenDur = solarLit ? 1.65 : 2.6;
+      bat.dashRegenTimer += dt;
+      if (bat.dashRegenTimer >= regenDur) {
+        bat.dashRegenTimer = 0;
+        bat.dashCharges = Math.min(bat.dashMaxCharges, bat.dashCharges + 1);
+      }
+    } else if (state.depthHazardActive) {
+      bat.dashRegenTimer = Math.max(0, bat.dashRegenTimer - dt * 0.5);
+    }
     const wantsBoost = Boolean(keys.KeyF) && (moveX !== 0 || moveY !== 0) && !state.precisionMode;
     bat.boosting = wantsBoost && !bat.depleted && totalBattery() > 0;
     const speedBoostMult = bat.boosting ? 1.95 : 1.0;
@@ -889,7 +960,7 @@
         const prevY = r.y;
         const canMove = !strategicBat || (!bat.depleted && totalBattery() > 0);
         if (canMove) {
-          const follow = Math.min(1, dt * 14);
+          const follow = Math.min(1, dt * 19);
           r.vx = (r.targetX - r.x) * 8;
           r.vy = (r.targetY - r.y) * 8;
           r.x = G.lerp(r.x, r.targetX, follow);
@@ -914,7 +985,7 @@
         if (strategicBat && (rmx !== 0 || rmy !== 0) && !bat.boosting) {
           consumeBattery(14 * dt);
         }
-        const rAccel = 520 * fineFactor * speedBoostMult;
+        const rAccel = 640 * fineFactor * speedBoostMult;
         r.vx += rmx * rAccel * dt;
         r.vy += rmy * rAccel * dt;
         r.vx *= reflDamp;
@@ -1320,6 +1391,26 @@
       }
     }
 
+    // Spawn smooth cyan afterimage trails during rapid dash / boost
+    if (bat.dashTimer > 0 && Math.random() < 0.72) {
+      const mover = activeRefl || rig;
+      state.dashTrails.push({
+        x: mover.x,
+        y: mover.y,
+        angle: activeRefl ? mover.angle : mover.tilt,
+        halfLen: activeRefl ? mover.halfLength : 24,
+        kind: activeRefl ? 'reflector' : 'rig',
+        alpha: 0.58
+      });
+    }
+    for (let i = state.dashTrails.length - 1; i >= 0; i--) {
+      const tr = state.dashTrails[i];
+      tr.alpha -= dt * 2.2;
+      if (tr.alpha <= 0.02) {
+        state.dashTrails.splice(i, 1);
+      }
+    }
+
     // 8. Moving crushing depth gradient zones (telegraph -> active -> recede)
     const zones = state.depthZones || [];
     const activeTarget = activeRefl || rig;
@@ -1355,7 +1446,7 @@
         z.y = z.basePos + Math.sin(state.time * z.sweepSpeed + z.phase) * z.sweepAmp;
       }
 
-      if (!pz.solved && z.state === 'active' && z.intensity > 0.35) {
+      if (!pz.solved && z.state === 'active' && z.intensity > 0.35 && bat.shieldGrace <= 0) {
         const half = z.width * 0.5;
         const hit =
           z.axis === 'x'
@@ -1420,6 +1511,18 @@
       batFillB.classList.toggle('low', b < 25);
       batFillB.classList.toggle('mid', b >= 25 && b < 60);
       batPctB.textContent = b + '%';
+    }
+    if (dashPipsEl) {
+      const pips = dashPipsEl.querySelectorAll('.dash-pip');
+      for (let i = 0; i < pips.length; i++) {
+        const isFull = i < bat.dashCharges;
+        const isCharging = i === bat.dashCharges && bat.dashRegenTimer > 0.1;
+        pips[i].classList.toggle('full', isFull);
+        pips[i].classList.toggle('charging', !isFull && isCharging);
+      }
+    }
+    if (dashCountEl) {
+      dashCountEl.textContent = bat.dashCharges + '/' + bat.dashMaxCharges;
     }
     if (batStatusEl) {
       batStatusEl.classList.remove('draining', 'charging', 'low');
