@@ -41,6 +41,11 @@
   const celebrationVignette = document.getElementById('celebration-vignette');
   const beamChainEl = document.getElementById('beam-chain');
   const dockPodsEl = document.getElementById('dock-pods');
+  const batStatusEl = document.getElementById('bat-status');
+  const batFillA = document.getElementById('bat-fill-a');
+  const batFillB = document.getElementById('bat-fill-b');
+  const batPctA = document.getElementById('bat-pct-a');
+  const batPctB = document.getElementById('bat-pct-b');
   const btnReplay = document.getElementById('btn-replay');
   const btnNextLevel = document.getElementById('btn-next-level');
   const btnAlign = document.getElementById('btn-align');
@@ -49,6 +54,97 @@
 
   let countUpShown = false;
   let dockRefs = [];
+  const lastTapTimes = Object.create(null);
+
+  function totalBattery() {
+    return state.battery.cellA + state.battery.cellB;
+  }
+
+  function consumeBattery(amount) {
+    const bat = state.battery;
+    let rem = amount;
+    if (bat.cellA > 0) {
+      const takeA = Math.min(bat.cellA, rem);
+      bat.cellA -= takeA;
+      rem -= takeA;
+    }
+    if (rem > 0 && bat.cellB > 0) {
+      const takeB = Math.min(bat.cellB, rem);
+      bat.cellB -= takeB;
+      rem -= takeB;
+    }
+    bat.rechargeDelay = 0.85;
+    if (totalBattery() <= 0.1) {
+      bat.cellA = 0;
+      bat.cellB = 0;
+      bat.depleted = true;
+    }
+  }
+
+  function rechargeBattery(amount) {
+    const bat = state.battery;
+    let add = amount;
+    if (bat.cellB < 100) {
+      const putB = Math.min(100 - bat.cellB, add);
+      bat.cellB += putB;
+      add -= putB;
+    }
+    if (add > 0 && bat.cellA < 100) {
+      const putA = Math.min(100 - bat.cellA, add);
+      bat.cellA += putA;
+    }
+    if (bat.depleted && totalBattery() >= 16) {
+      bat.depleted = false;
+    }
+  }
+
+  function triggerDash(dirX, dirY) {
+    const bat = state.battery;
+    const DASH_COST = 24;
+    if (bat.dashCooldown > 0 || bat.depleted || totalBattery() < 8) return false;
+
+    const target =
+      state.selectedId !== 'rig'
+        ? state.reflectors.find(function (r) { return r.id === state.selectedId; }) || state.rig
+        : state.rig;
+
+    let dx = dirX;
+    let dy = dirY;
+    if (dx === 0 && dy === 0) {
+      dx = Math.cos(state.rig.aimAngle);
+      dy = Math.sin(state.rig.aimAngle);
+    } else {
+      const n = G.normalize(dx, dy);
+      dx = n.x;
+      dy = n.y;
+    }
+
+    consumeBattery(DASH_COST);
+    bat.dashCooldown = 0.42;
+    bat.dashTimer = 0.24;
+    target.vx += dx * 610;
+    target.vy += dy * 610;
+    state.autoAlignActive = false;
+
+    state.dashRings.push({
+      x: target.x,
+      y: target.y,
+      r: 18,
+      maxR: 92,
+      alpha: 0.9
+    });
+    for (let i = 0; i < 12; i++) {
+      state.thrusterBubbles.push({
+        x: target.x - dx * 18 + (Math.random() - 0.5) * 16,
+        y: target.y - dy * 18 + (Math.random() - 0.5) * 16,
+        vx: -dx * (90 + Math.random() * 80) + (Math.random() - 0.5) * 40,
+        vy: -dy * (90 + Math.random() * 80) + (Math.random() - 0.5) * 40,
+        r: 2.0 + Math.random() * 3.4,
+        alpha: 0.78
+      });
+    }
+    return true;
+  }
 
   const state = N.createInitialState();
   const audio = N.createAudioEngine();
@@ -318,6 +414,7 @@
 
   function onKeyDown(e) {
     const code = e.code;
+    const isRepeat = e.repeat;
     keys[code] = true;
 
     if (
@@ -326,6 +423,33 @@
       code === 'Space' || code === 'Tab'
     ) {
       e.preventDefault();
+    }
+
+    // Double-tap movement key to trigger Hydro-Dash burst
+    const dirMap = {
+      KeyA: [-1, 0], ArrowLeft: [-1, 0],
+      KeyD: [1, 0], ArrowRight: [1, 0],
+      KeyW: [0, -1], ArrowUp: [0, -1],
+      KeyS: [0, 1], ArrowDown: [0, 1]
+    };
+    if (!isRepeat && dirMap[code]) {
+      const now = performance.now();
+      const prev = lastTapTimes[code] || 0;
+      if (now - prev < 250) {
+        triggerDash(dirMap[code][0], dirMap[code][1]);
+        lastTapTimes[code] = 0;
+      } else {
+        lastTapTimes[code] = now;
+      }
+    }
+
+    if (!isRepeat && (code === 'KeyX' || code === 'ControlLeft' || code === 'ControlRight')) {
+      let mx = 0, my = 0;
+      if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+      if (keys.KeyD || keys.ArrowRight) mx += 1;
+      if (keys.KeyW || keys.ArrowUp) my -= 1;
+      if (keys.KeyS || keys.ArrowDown) my += 1;
+      triggerDash(mx, my);
     }
 
     if (code === 'Digit1') {
@@ -622,6 +746,29 @@
       state.autoAlignActive = false;
     }
 
+    // High-speed movement boost (Hold F) powered by the dual-battery reserve
+    const bat = state.battery;
+    bat.dashCooldown = Math.max(0, bat.dashCooldown - dt);
+    bat.dashTimer = Math.max(0, bat.dashTimer - dt);
+    const wantsBoost = Boolean(keys.KeyF) && (moveX !== 0 || moveY !== 0) && !state.precisionMode;
+    bat.boosting = wantsBoost && !bat.depleted && totalBattery() > 0;
+    const speedBoostMult = bat.boosting ? 1.95 : 1.0;
+
+    if (bat.boosting) {
+      consumeBattery(28 * dt);
+      bat.recharging = false;
+    } else {
+      bat.rechargeDelay = Math.max(0, bat.rechargeDelay - dt);
+      if (bat.rechargeDelay <= 0 && totalBattery() < 200) {
+        // Faster solar trickle recharge when sunlight is actively hitting mirrors or receivers!
+        const solarActive = Boolean(state.beam && (state.beam.reflectorsHit.size > 0 || state.beam.hitsReceiver));
+        rechargeBattery((solarActive ? 16 : 7.5) * dt);
+        bat.recharging = true;
+      } else {
+        bat.recharging = false;
+      }
+    }
+
     const ww = state.worldW || 1280;
     const wh = state.worldH || 720;
 
@@ -635,7 +782,7 @@
     const rigMoveX = activeRefl ? 0 : moveX;
     const rigMoveY = activeRefl ? 0 : moveY;
 
-    const rigAccel = 470 * fineFactor;
+    const rigAccel = 470 * fineFactor * speedBoostMult;
     rig.vx += rigMoveX * rigAccel * dt;
     rig.vy += rigMoveY * rigAccel * dt;
 
@@ -688,7 +835,7 @@
         const isKeyboardActive = activeRefl && activeRefl.id === r.id;
         const rmx = isKeyboardActive ? moveX : 0;
         const rmy = isKeyboardActive ? moveY : 0;
-        const rAccel = 520 * fineFactor;
+        const rAccel = 520 * fineFactor * speedBoostMult;
         r.vx += rmx * rAccel * dt;
         r.vy += rmy * rAccel * dt;
         r.vx *= reflDamp;
@@ -1006,13 +1153,21 @@
       }
     }
 
-    // 7. Expanding sonar pulses
+    // 7. Expanding sonar pulses & hydro-dash shockwave rings
     for (let i = state.sonarPulses.length - 1; i >= 0; i--) {
       const p = state.sonarPulses[i];
       p.r += 340 * dt;
       p.alpha = Math.max(0, (1 - p.r / p.maxR) * 0.72);
       if (p.r >= p.maxR) {
         state.sonarPulses.splice(i, 1);
+      }
+    }
+    for (let i = state.dashRings.length - 1; i >= 0; i--) {
+      const d = state.dashRings[i];
+      d.r += 260 * dt;
+      d.alpha = Math.max(0, (1 - d.r / d.maxR) * 0.85);
+      if (d.r >= d.maxR) {
+        state.dashRings.splice(i, 1);
       }
     }
   }
@@ -1041,6 +1196,41 @@
     }
     const deg = normalizeDeg(activeRad);
     hudAngle.textContent = deg.toFixed(1) + '\u00B0';
+
+    // Sync dual-battery gauge cells & status badge
+    const bat = state.battery;
+    if (batFillA && batPctA) {
+      const a = Math.round(bat.cellA);
+      batFillA.style.width = a + '%';
+      batFillA.classList.toggle('low', a < 25);
+      batFillA.classList.toggle('mid', a >= 25 && a < 60);
+      batPctA.textContent = a + '%';
+    }
+    if (batFillB && batPctB) {
+      const b = Math.round(bat.cellB);
+      batFillB.style.width = b + '%';
+      batFillB.classList.toggle('low', b < 25);
+      batFillB.classList.toggle('mid', b >= 25 && b < 60);
+      batPctB.textContent = b + '%';
+    }
+    if (batStatusEl) {
+      batStatusEl.classList.remove('draining', 'charging', 'low');
+      if (bat.depleted || totalBattery() < 28) {
+        batStatusEl.textContent = bat.depleted ? 'DEPLETED' : 'LOW POWER';
+        batStatusEl.classList.add('low');
+      } else if (bat.dashTimer > 0) {
+        batStatusEl.textContent = 'DASH';
+        batStatusEl.classList.add('draining');
+      } else if (bat.boosting) {
+        batStatusEl.textContent = 'BOOSTING';
+        batStatusEl.classList.add('draining');
+      } else if (bat.recharging) {
+        batStatusEl.textContent = 'RECHARGING';
+        batStatusEl.classList.add('charging');
+      } else {
+        batStatusEl.textContent = 'READY';
+      }
+    }
 
     // Sync independent reflector console sliders, degrees & lit dots
     for (let i = 0; i < dockRefs.length; i++) {

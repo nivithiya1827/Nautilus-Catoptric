@@ -550,6 +550,158 @@ body {
   transition: width 100ms linear;
 }
 
+/* Dual-battery gauge plate (top-right, directly below telemetry) */
+.hud-batteries {
+  top: 66px;
+  right: 18px;
+  padding: 8px 12px 9px;
+  min-width: 248px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bat-status {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--biolum-teal);
+  background: rgba(46, 242, 194, 0.12);
+  border: 1px solid rgba(46, 242, 194, 0.34);
+  transition: all 160ms ease;
+}
+
+.bat-status.draining {
+  color: #ffe28c;
+  background: rgba(255, 200, 82, 0.16);
+  border-color: rgba(255, 200, 82, 0.55);
+  box-shadow: 0 0 10px rgba(255, 200, 82, 0.28);
+}
+
+.bat-status.charging {
+  color: #9bf7ff;
+  background: rgba(124, 244, 255, 0.14);
+  border-color: rgba(124, 244, 255, 0.48);
+}
+
+.bat-status.low {
+  color: #ff9a8a;
+  background: rgba(255, 98, 78, 0.18);
+  border-color: rgba(255, 98, 78, 0.58);
+  animation: pulse 0.9s ease-in-out infinite;
+}
+
+.bat-cells {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bat-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.bat-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  width: 11px;
+}
+
+.bat-shell {
+  position: relative;
+  flex: 1;
+  height: 11px;
+  border-radius: 4px;
+  background: rgba(3, 12, 22, 0.85);
+  border: 1px solid rgba(242, 199, 119, 0.34);
+  overflow: hidden;
+}
+
+.bat-shell::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 3px;
+  width: 3px;
+  height: 5px;
+  border-radius: 0 2px 2px 0;
+  background: rgba(242, 199, 119, 0.42);
+}
+
+.bat-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #1fd9b4, #7cf4ff);
+  box-shadow: 0 0 10px rgba(46, 242, 194, 0.45);
+  transition: width 70ms linear, background 200ms ease;
+}
+
+.bat-fill.mid {
+  background: linear-gradient(90deg, #d89b32, #ffe285);
+  box-shadow: 0 0 10px rgba(255, 210, 102, 0.45);
+}
+
+.bat-fill.low {
+  background: linear-gradient(90deg, #d9463c, #ff8f70);
+  box-shadow: 0 0 10px rgba(255, 106, 86, 0.55);
+}
+
+.bat-segments {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent calc(20% - 1.5px),
+    rgba(2, 10, 20, 0.72) calc(20% - 1.5px),
+    rgba(2, 10, 20, 0.72) 20%
+  );
+}
+
+.bat-pct {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #e4f4f8;
+  width: 32px;
+  text-align: right;
+}
+
+.bat-hints {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.bat-hints kbd {
+  padding: 0px 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--brass-bright);
+  background: rgba(242, 199, 119, 0.1);
+  border: 1px solid rgba(242, 199, 119, 0.26);
+}
+
 /* Status banner */
 .status-banner {
   position: fixed;

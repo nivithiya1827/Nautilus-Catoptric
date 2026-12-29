@@ -64,6 +64,36 @@
       </div>
     </aside>
 
+    <!-- Top-right dual-battery energy management gauge -->
+    <section class="hud-plate hud-batteries" id="hud-batteries" aria-label="Dual battery power reserve">
+      <div class="bat-header">
+        <span class="metric-label">DUAL BATTERY</span>
+        <span class="bat-status" id="bat-status">READY</span>
+      </div>
+      <div class="bat-cells">
+        <div class="bat-cell" id="bat-cell-a">
+          <span class="bat-tag">A</span>
+          <div class="bat-shell">
+            <div class="bat-fill" id="bat-fill-a" style="width:100%"></div>
+            <div class="bat-segments"></div>
+          </div>
+          <span class="bat-pct" id="bat-pct-a">100%</span>
+        </div>
+        <div class="bat-cell" id="bat-cell-b">
+          <span class="bat-tag">B</span>
+          <div class="bat-shell">
+            <div class="bat-fill" id="bat-fill-b" style="width:100%"></div>
+            <div class="bat-segments"></div>
+          </div>
+          <span class="bat-pct" id="bat-pct-b">100%</span>
+        </div>
+      </div>
+      <div class="bat-hints">
+        <span><kbd>F</kbd> Boost</span>
+        <span><kbd>X</kbd> / <kbd>Ctrl</kbd> / <kbd>2&times;Move</kbd> Dash</span>
+      </div>
+    </section>
+
     <!-- Receiver lock banner (appears subtly when energized) -->
     <div id="status-banner" class="status-banner" aria-live="polite">
       <span class="status-dot"></span>
@@ -125,6 +155,8 @@
         <span><kbd>Q</kbd><kbd>E</kbd> R1</span>
         <span><kbd>Z</kbd><kbd>C</kbd> R2</span>
         <span><kbd>[</kbd><kbd>]</kbd> R3</span>
+        <span><kbd>F</kbd> Boost</span>
+        <span><kbd>X</kbd> Dash</span>
         <span><kbd>Shift</kbd> Fine</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>Tab</kbd> Select</span>
         <span><kbd>Space</kbd> Sonar</span>

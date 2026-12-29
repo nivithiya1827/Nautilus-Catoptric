@@ -681,6 +681,17 @@
       pointerWorld: { x: entities.reflectors[0].x, y: entities.reflectors[0].y, active: false },
       autoAlignActive: false,
       precisionMode: false,
+      battery: {
+        cellA: 100, // 0..100
+        cellB: 100, // 0..100
+        boosting: false,
+        dashCooldown: 0,
+        dashTimer: 0,
+        rechargeDelay: 0,
+        recharging: false,
+        depleted: false
+      },
+      dashRings: [],
       puzzle: makePuzzleState(activeLevel)
     };
   }
@@ -722,6 +733,17 @@
     state.autoAlignActive = false;
     state.prevHitIds = new Set();
     state.lightSparks = [];
+    state.dashRings = [];
+    state.battery = {
+      cellA: 100,
+      cellB: 100,
+      boosting: false,
+      dashCooldown: 0,
+      dashTimer: 0,
+      rechargeDelay: 0,
+      recharging: false,
+      depleted: false
+    };
     state.puzzle = makePuzzleState(nextId);
     state.sonarPulses.push({ x: state.rig.x, y: state.rig.y, r: 10, maxR: 600, alpha: 0.72 });
   }

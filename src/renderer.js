@@ -1341,15 +1341,23 @@
     ctx.fill();
     ctx.stroke();
 
-    // Subtle thruster glow when moving
+    // Subtle thruster glow when moving (scales up brightly during high-speed boost or dash!)
     const thrustMag = Math.hypot(rig.thrustDirX, rig.thrustDirY);
-    if (thrustMag > 0.1) {
-      const tg = ctx.createRadialGradient(-38, -1, 1, -46, -1, 20);
-      tg.addColorStop(0, 'rgba(148, 244, 255, 0.72)');
-      tg.addColorStop(1, 'rgba(40, 180, 220, 0)');
+    const isBoost = state.battery && (state.battery.boosting || state.battery.dashTimer > 0);
+    if (thrustMag > 0.1 || isBoost) {
+      const wakeR = isBoost ? 34 : 20;
+      const tg = ctx.createRadialGradient(-38, -1, 1, -46, -1, wakeR);
+      if (isBoost) {
+        tg.addColorStop(0, 'rgba(204, 255, 248, 0.96)');
+        tg.addColorStop(0.45, 'rgba(66, 242, 232, 0.58)');
+        tg.addColorStop(1, 'rgba(40, 180, 220, 0)');
+      } else {
+        tg.addColorStop(0, 'rgba(148, 244, 255, 0.72)');
+        tg.addColorStop(1, 'rgba(40, 180, 220, 0)');
+      }
       ctx.fillStyle = tg;
       ctx.beginPath();
-      ctx.arc(-44, -1, 20, 0, Math.PI * 2);
+      ctx.arc(-44, -1, wakeR, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1432,6 +1440,20 @@
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawDashRings(ctx, rings) {
+    if (!rings || !rings.length) return;
+    ctx.save();
+    for (let i = 0; i < rings.length; i++) {
+      const d = rings[i];
+      ctx.strokeStyle = 'rgba(124, 248, 255, ' + d.alpha.toFixed(3) + ')';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
@@ -1550,8 +1572,9 @@
     // 7. Solid basalt trench walls, floor ridge, platforms & glowing power conduit
     drawTrenchRocks(ctx, state);
 
-    // 8. Expanding sonar ping waves
+    // 8. Expanding sonar ping waves & hydro-dash shockwave rings
     drawSonarPulses(ctx, state.sonarPulses);
+    drawDashRings(ctx, state.dashRings);
 
     // 9. Exact ray-traced volumetric solar beam & split branches
     drawSolarBeams(ctx, state);
