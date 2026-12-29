@@ -20,7 +20,7 @@
           <button id="btn-lvl-3" class="lvl-pill locked" type="button" aria-disabled="true" title="Complete Level 2 to unlock Level 3">&#128274; L3</button>
           <button id="btn-lvl-4" class="lvl-pill locked" type="button" aria-disabled="true" title="Complete Level 3 to unlock Level 4">&#128274; L4</button>
           <button id="btn-lvl-5" class="lvl-pill locked" type="button" aria-disabled="true" title="Complete Level 4 to unlock Level 5">&#128274; L5</button>
-          <button id="btn-lvl-6" class="lvl-pill locked" type="button" aria-disabled="true" title="Complete Level 5 to unlock Level 6">&#128274; L6</button>
+          <button id="btn-lvl-6" class="lvl-pill locked" type="button" aria-disabled="true" title="Complete all Level 4 objectives to unlock the Final Level">&#128274; L6</button>
         </div>
       </div>
       <div class="title-name-row">
@@ -136,12 +136,15 @@
         <span class="star">&#9733;</span>
       </div>
 
-      <!-- Energy Efficiency & Completion Time Evaluation -->
-      <div id="pc-eval" class="pc-eval" aria-label="Level evaluation">
-        <div id="pc-rank" class="pc-rank rank-a">A</div>
+      <!-- Advanced Victory Performance Rating (Battery, Time & Receiver Activation) -->
+      <div id="pc-eval" class="pc-eval" aria-label="Level performance rating">
+        <div class="pc-rank-wrap">
+          <div id="pc-rank" class="pc-rank rank-a">A</div>
+          <span id="pc-tier" class="pc-tier">PRIME</span>
+        </div>
         <div class="pc-eval-bars">
           <div class="eval-row">
-            <span>EFFICIENCY</span>
+            <span>BATTERY</span>
             <div class="eval-track"><div id="eval-eff-bar" class="eval-fill eff"></div></div>
             <strong id="eval-eff-pct">0%</strong>
           </div>
@@ -149,6 +152,11 @@
             <span>TIME PACE</span>
             <div class="eval-track"><div id="eval-time-bar" class="eval-fill time"></div></div>
             <strong id="eval-time-pct">0%</strong>
+          </div>
+          <div class="eval-row">
+            <span>RECEIVERS</span>
+            <div class="eval-track"><div id="eval-recv-bar" class="eval-fill recv"></div></div>
+            <strong id="eval-recv-pct">0%</strong>
           </div>
         </div>
       </div>

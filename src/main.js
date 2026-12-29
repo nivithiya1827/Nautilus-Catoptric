@@ -44,10 +44,13 @@
   const pcEnergy = document.getElementById('pc-energy');
   const pcTime = document.getElementById('pc-time');
   const pcRank = document.getElementById('pc-rank');
+  const pcTier = document.getElementById('pc-tier');
   const evalEffBar = document.getElementById('eval-eff-bar');
   const evalTimeBar = document.getElementById('eval-time-bar');
+  const evalRecvBar = document.getElementById('eval-recv-bar');
   const evalEffPct = document.getElementById('eval-eff-pct');
   const evalTimePct = document.getElementById('eval-time-pct');
+  const evalRecvPct = document.getElementById('eval-recv-pct');
   const pcAchievements = document.getElementById('pc-achievements');
   const achBackdrop = document.getElementById('achievements-backdrop');
   const achModal = document.getElementById('achievements-modal');
@@ -769,8 +772,8 @@
       btnLvl6.setAttribute('aria-disabled', l6Unlocked ? 'false' : 'true');
       btnLvl6.textContent = l6Unlocked ? 'L6' : '\uD83D\uDD12 L6';
       btnLvl6.title = l6Unlocked
-        ? 'Level 6: The Catoptric Gauntlet (Zero Crushing-Zone Breaches)'
-        : 'Complete Level 5 to unlock Level 6';
+        ? 'Final Level 6: The Catoptric Gauntlet (Zero Crushing-Zone Breaches)'
+        : 'Complete all Level 4 objectives to unlock the Final Level';
     }
   }
 
@@ -1379,14 +1382,26 @@
       const batEfficiencyBonus = Math.round((totalBattery() / 200) * 450);
       pz.score = def.baseScore + fluxBonus + speedBonus + batEfficiencyBonus;
 
-      // Evaluate Energy Efficiency & Completion Time -> S / A / B / C rank
-      const effPct = Math.round(G.clamp(reservePct * 0.8 + pz.solvedFlux * 20, 0, 100));
+      // 3-Factor Performance Rating: Remaining Battery, Completion Time & Receiver Activation
+      const batteryPct = Math.round(G.clamp(reservePct, 0, 100));
       const timeRatio = def.parTime / Math.max(def.parTime * 0.45, pz.solveTime);
       const timePct = Math.round(G.clamp(timeRatio * 100, 0, 100));
-      const composite = effPct * 0.55 + timePct * 0.45;
-      pz.evalEfficiency = effPct;
+      const activeRatio = receivers.length > 0 ? beam.receiversHitCount / receivers.length : 1;
+      const receiverPct = Math.round(G.clamp(activeRatio * 70 + pz.solvedFlux * 30, 0, 100));
+      const composite = batteryPct * 0.35 + timePct * 0.30 + receiverPct * 0.35;
+
+      pz.evalEfficiency = batteryPct;
       pz.evalTimePace = timePct;
-      pz.evalRank = composite >= 88 ? 'S' : composite >= 72 ? 'A' : composite >= 54 ? 'B' : 'C';
+      pz.evalReceiverScore = receiverPct;
+      pz.evalRank = composite >= 84 ? 'S' : composite >= 70 ? 'A' : composite >= 54 ? 'B' : 'C';
+      pz.evalTier =
+        pz.evalRank === 'S'
+          ? 'MASTERWORK'
+          : pz.evalRank === 'A'
+            ? 'PRIME'
+            : pz.evalRank === 'B'
+              ? 'STEADY'
+              : 'CLEARED';
       pz.stars = pz.evalRank === 'S' || pz.evalRank === 'A' ? 3 : pz.evalRank === 'B' ? 2 : 1;
 
       const rankOrder = { C: 1, B: 2, A: 3, S: 4 };
@@ -1433,10 +1448,12 @@
         pz.justUnlockedLevel4 = true;
         N.saveMaxUnlockedLevel(4);
         syncLevelChrome();
-      } else if (state.levelId === 4 && state.maxUnlockedLevel < 5) {
-        state.maxUnlockedLevel = 5;
+      } else if (state.levelId === 4 && state.maxUnlockedLevel < 6) {
+        // Completing all Level 4 objectives unlocks Level 5 AND the Final Level (Level 6)!
+        state.maxUnlockedLevel = 6;
         pz.justUnlockedLevel5 = true;
-        N.saveMaxUnlockedLevel(5);
+        pz.justUnlockedLevel6 = true;
+        N.saveMaxUnlockedLevel(6);
         syncLevelChrome();
       } else if (state.levelId === 5 && state.maxUnlockedLevel < 6) {
         state.maxUnlockedLevel = 6;
@@ -1895,9 +1912,9 @@
                 ? 'LEVEL 4 UNLOCKED: THE HADAL TRINITY'
                 : 'LEVEL 4 AVAILABLE: THE HADAL TRINITY';
             } else if (state.levelId === 4) {
-              pcUnlockText.textContent = pz.justUnlockedLevel5
-                ? 'LEVEL 5 UNLOCKED: THE ABYSSAL LABYRINTH'
-                : 'LEVEL 5 AVAILABLE: THE ABYSSAL LABYRINTH';
+              pcUnlockText.textContent = pz.justUnlockedLevel6
+                ? 'FINAL LEVEL UNLOCKED: LEVEL 6 — THE CATOPTRIC GAUNTLET'
+                : 'FINAL LEVEL AVAILABLE: LEVEL 6 — THE CATOPTRIC GAUNTLET';
             } else if (state.levelId === 5) {
               pcUnlockText.textContent = pz.justUnlockedLevel6
                 ? 'LEVEL 6 UNLOCKED: THE CATOPTRIC GAUNTLET'
@@ -1916,6 +1933,9 @@
           pcRank.textContent = rk;
           pcRank.className = 'pc-rank rank-' + rk.toLowerCase();
         }
+        if (pcTier) {
+          pcTier.textContent = pz.evalTier || 'PRIME';
+        }
         if (evalEffBar && evalEffPct) {
           evalEffBar.style.width = (pz.evalEfficiency || 0) + '%';
           evalEffPct.textContent = (pz.evalEfficiency || 0) + '%';
@@ -1923,6 +1943,10 @@
         if (evalTimeBar && evalTimePct) {
           evalTimeBar.style.width = (pz.evalTimePace || 0) + '%';
           evalTimePct.textContent = (pz.evalTimePace || 0) + '%';
+        }
+        if (evalRecvBar && evalRecvPct) {
+          evalRecvBar.style.width = (pz.evalReceiverScore || 0) + '%';
+          evalRecvPct.textContent = (pz.evalReceiverScore || 0) + '%';
         }
         if (pcAchievements) {
           const newList = pz.newlyEarnedAchievements || [];
