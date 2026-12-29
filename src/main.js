@@ -39,6 +39,8 @@
   const pcEnergy = document.getElementById('pc-energy');
   const pcTime = document.getElementById('pc-time');
   const celebrationVignette = document.getElementById('celebration-vignette');
+  const beamChainEl = document.getElementById('beam-chain');
+  const dockPodsEl = document.getElementById('dock-pods');
   const btnReplay = document.getElementById('btn-replay');
   const btnNextLevel = document.getElementById('btn-next-level');
   const btnAlign = document.getElementById('btn-align');
@@ -46,6 +48,7 @@
   const btnAudio = document.getElementById('btn-audio');
 
   let countUpShown = false;
+  let dockRefs = [];
 
   const state = N.createInitialState();
   const audio = N.createAudioEngine();
@@ -355,6 +358,103 @@
     N.alignReflectorsToSolution(state);
   });
 
+  function normalizeDeg(rad) {
+    return (((rad * 180) / Math.PI + 180) % 360 + 360) % 360 - 180;
+  }
+
+  function buildReflectorDock() {
+    if (!dockPodsEl) return;
+    dockPodsEl.innerHTML = '';
+    dockRefs = [];
+    const keyLabels = { R1: 'Q/E', R2: 'Z/C', R3: '[/]' };
+
+    state.reflectors.forEach(function (refl) {
+      const pod = document.createElement('div');
+      pod.className = 'refl-pod';
+
+      const top = document.createElement('div');
+      top.className = 'pod-top';
+
+      const selectBtn = document.createElement('button');
+      selectBtn.type = 'button';
+      selectBtn.className = 'pod-select';
+      selectBtn.title = 'Select ' + refl.id + ' for WASD movement';
+      const dot = document.createElement('span');
+      dot.className = 'pod-dot';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = refl.splitter ? refl.label + ' SPLIT' : refl.label;
+      selectBtn.appendChild(dot);
+      selectBtn.appendChild(nameSpan);
+      selectBtn.addEventListener('click', function () {
+        state.selectedId = refl.id;
+      });
+
+      const keyTag = document.createElement('span');
+      keyTag.className = 'pod-keys';
+      keyTag.textContent = keyLabels[refl.id] || 'Q/E';
+
+      const degEl = document.createElement('span');
+      degEl.className = 'pod-deg';
+      degEl.textContent = normalizeDeg(refl.angle).toFixed(1) + '\u00B0';
+
+      top.appendChild(selectBtn);
+      top.appendChild(keyTag);
+      top.appendChild(degEl);
+
+      const controls = document.createElement('div');
+      controls.className = 'pod-controls';
+
+      const minusBtn = document.createElement('button');
+      minusBtn.type = 'button';
+      minusBtn.className = 'pod-nudge';
+      minusBtn.textContent = '\u2212';
+      minusBtn.title = 'Tilt ' + refl.id + ' counter-clockwise';
+      minusBtn.addEventListener('click', function () {
+        const step = state.precisionMode ? 0.012 : 0.045;
+        state.autoAlignActive = false;
+        refl.angVel = 0;
+        refl.targetAngle -= step;
+      });
+
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.className = 'pod-slider';
+      slider.min = '-180';
+      slider.max = '180';
+      slider.step = '0.2';
+      slider.value = normalizeDeg(refl.angle).toFixed(1);
+      slider.setAttribute('aria-label', 'Rotate reflector ' + refl.id);
+      slider.addEventListener('input', function () {
+        state.autoAlignActive = false;
+        state.selectedId = refl.id;
+        refl.angVel = 0;
+        refl.targetAngle = (parseFloat(slider.value) * Math.PI) / 180;
+      });
+
+      const plusBtn = document.createElement('button');
+      plusBtn.type = 'button';
+      plusBtn.className = 'pod-nudge';
+      plusBtn.textContent = '+';
+      plusBtn.title = 'Tilt ' + refl.id + ' clockwise';
+      plusBtn.addEventListener('click', function () {
+        const step = state.precisionMode ? 0.012 : 0.045;
+        state.autoAlignActive = false;
+        refl.angVel = 0;
+        refl.targetAngle += step;
+      });
+
+      controls.appendChild(minusBtn);
+      controls.appendChild(slider);
+      controls.appendChild(plusBtn);
+
+      pod.appendChild(top);
+      pod.appendChild(controls);
+      dockPodsEl.appendChild(pod);
+
+      dockRefs.push({ id: refl.id, pod: pod, degEl: degEl, slider: slider });
+    });
+  }
+
   function syncLevelChrome() {
     const def = N.LEVELS[state.levelId] || N.LEVELS[1];
     if (hudEyebrow) hudEyebrow.textContent = def.eyebrow;
@@ -362,6 +462,7 @@
     if (objR1Text) objR1Text.innerHTML = def.objectives[0];
     if (objR2Text) objR2Text.innerHTML = def.objectives[1];
     if (objRecText) objRecText.innerHTML = def.objectives[2];
+    buildReflectorDock();
 
     const l2Unlocked = state.maxUnlockedLevel >= 2;
     const l3Unlocked = state.maxUnlockedLevel >= 3;
@@ -637,20 +738,33 @@
     rig.y = G.clamp(rig.y, 76, wh - 160);
     G.resolveCircleAgainstPolygons(rig, state.colliders);
 
-    // 3. Smooth inertia-based keyboard rotation & tilting (Q/E, Z/C, [/])
-    let rotInput = 0;
-    if (keys.KeyQ || keys.KeyZ || keys.BracketLeft) rotInput -= 1;
-    if (keys.KeyE || keys.KeyC || keys.BracketRight) rotInput += 1;
-
+    // 3. Independent inertia-based keyboard rotation for EVERY reflector simultaneously!
+    //    Q/E -> R1   |   Z/C -> R2   |   [/] -> R3 (or Rig turret if fewer than 3 reflectors)
     const rotAccel = 6.2 * fineFactor;
     const rotDamp = Math.exp(-5.8 * dt);
 
-    if (rotInput !== 0) {
+    const r1 = state.reflectors[0];
+    const r2 = state.reflectors[1];
+    const r3 = state.reflectors[2];
+
+    const r1Input = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+    const r2Input = (keys.KeyC ? 1 : 0) - (keys.KeyZ ? 1 : 0);
+    const r3Input = (keys.BracketRight ? 1 : 0) - (keys.BracketLeft ? 1 : 0);
+
+    if (r1 && r1Input !== 0) {
       state.autoAlignActive = false;
-      if (activeRefl) {
-        activeRefl.angVel += rotInput * rotAccel * dt;
+      r1.angVel += r1Input * rotAccel * dt;
+    }
+    if (r2 && r2Input !== 0) {
+      state.autoAlignActive = false;
+      r2.angVel += r2Input * rotAccel * dt;
+    }
+    if (r3Input !== 0) {
+      state.autoAlignActive = false;
+      if (r3) {
+        r3.angVel += r3Input * rotAccel * dt;
       } else {
-        rig.angVel += rotInput * rotAccel * dt;
+        rig.angVel += r3Input * rotAccel * dt;
       }
     }
 
@@ -925,8 +1039,55 @@
       const rf = state.reflectors.find(function (r) { return r.id === state.selectedId; });
       if (rf) activeRad = rf.angle;
     }
-    const deg = (((activeRad * 180) / Math.PI + 180) % 360 + 360) % 360 - 180;
+    const deg = normalizeDeg(activeRad);
     hudAngle.textContent = deg.toFixed(1) + '\u00B0';
+
+    // Sync independent reflector console sliders, degrees & lit dots
+    for (let i = 0; i < dockRefs.length; i++) {
+      const ref = dockRefs[i];
+      const reflObj = state.reflectors.find(function (r) { return r.id === ref.id; });
+      if (!reflObj) continue;
+      const isHit = Boolean(beam && beam.reflectorsHit.has(reflObj.id));
+      ref.pod.classList.toggle('selected', state.selectedId === reflObj.id);
+      ref.pod.classList.toggle('lit', isHit);
+      const rDeg = normalizeDeg(reflObj.angle);
+      ref.degEl.textContent = rDeg.toFixed(1) + '\u00B0';
+      if (document.activeElement !== ref.slider) {
+        ref.slider.value = rDeg.toFixed(1);
+      }
+    }
+
+    // Sync live multi-reflection beam chain strip
+    if (beamChainEl && beam) {
+      const hitR1 = beam.reflectorsHit.has('R1');
+      const hitR2 = beam.reflectorsHit.has('R2');
+      const hitR3 = beam.reflectorsHit.has('R3');
+      const hitS1 = Boolean(beam.receiverHits && beam.receiverHits.S1);
+      const hitS2 = Boolean(beam.receiverHits && beam.receiverHits.S2);
+      if (state.levelId === 3) {
+        beamChainEl.innerHTML =
+          '<span class="chain-node lit">RIG</span>' +
+          '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR1 ? 'lit' : '') + '">R1</span>' +
+          '<span class="chain-arrow ' + (hitR2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR2 ? 'lit' : '') + '">R2\u229A</span>' +
+          '<span class="chain-arrow ' + (hitS1 || hitR3 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS1 ? 'lit' : '') + '">S1</span>' +
+          '<span class="chain-arrow ' + (hitR3 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node ' + (hitR3 ? 'lit' : '') + '">R3</span>' +
+          '<span class="chain-arrow ' + (hitS2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS2 ? 'lit' : '') + '">S2</span>';
+      } else {
+        beamChainEl.innerHTML =
+          '<span class="chain-node lit">RIG</span>' +
+          '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR1 ? 'lit' : '') + '">R1</span>' +
+          '<span class="chain-arrow ' + (hitR2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR2 ? 'lit' : '') + '">R2</span>' +
+          '<span class="chain-arrow ' + (hitS1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS1 ? 'lit' : '') + '">RECEIVER</span>';
+      }
+    }
 
     // Sync live 3-step objective checklist
     const hasR1 = Boolean(beam && beam.reflectorsHit.has('R1'));
