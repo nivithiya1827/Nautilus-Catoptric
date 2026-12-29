@@ -950,6 +950,26 @@
       ctx.fill();
     }
 
+    // Dynamic hazard ring when reflector is threatened by a warning or crushing depth zone!
+    if (r.hazardState === 'warn' || r.hazardState === 'crushing') {
+      const isCrush = r.hazardState === 'crushing';
+      const hp = 0.55 + 0.45 * Math.sin(state.time * (isCrush ? 11 : 5.5));
+      ctx.strokeStyle = isCrush
+        ? 'rgba(255, 92, 74, ' + hp.toFixed(3) + ')'
+        : 'rgba(255, 198, 92, ' + (hp * 0.85).toFixed(3) + ')';
+      ctx.lineWidth = isCrush ? 2.8 : 2.0;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r.handleDist + 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '700 9px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isCrush ? '#ff9684' : '#ffd888';
+      ctx.fillText(isCrush ? 'MOVE!' : 'DANGER', 0, r.handleDist + 28);
+    }
+
     // Backlight halo when energized by beam
     if (lit > 0.05) {
       const hg = ctx.createRadialGradient(0, 0, 8, 0, 0, 74);

@@ -1511,14 +1511,25 @@
       }
     }
 
-    // 8. Moving crushing depth gradient zones (telegraph -> active -> recede)
+    // 8. Dynamic continuously changing crushing depth gradient zones (telegraph -> active -> recede)
     const zones = state.depthZones || [];
-    const activeTarget = activeRefl || rig;
     let inCrushingZone = false;
     let anyWarnZone = false;
+    let threatenedCount = 0;
+
+    // Reset per-entity hazard state each tick
+    rig.hazardState = 'clear';
+    for (let ri = 0; ri < state.reflectors.length; ri++) {
+      state.reflectors[ri].hazardState = 'clear';
+    }
 
     for (let i = 0; i < zones.length; i++) {
       const z = zones[i];
+      if (!z.baseWidth) z.baseWidth = z.width;
+      // Continuously breathing width & dual-frequency organic sweep path
+      const breath = 0.86 + 0.32 * Math.sin(state.time * 0.82 + z.phase * 1.3);
+      z.width = z.baseWidth * breath;
+
       const cyc = (state.time + z.phase) % z.cycleDur;
       if (cyc < z.warnStart) {
         z.state = 'clear';
@@ -1540,35 +1551,61 @@
         z.countdown = 0;
       }
 
+      const harmonic =
+        Math.sin(state.time * z.sweepSpeed + z.phase) * z.sweepAmp +
+        Math.sin(state.time * z.sweepSpeed * 2.15 + z.phase * 0.7) * (z.sweepAmp * 0.16);
       if (z.axis === 'x') {
-        z.x = z.basePos + Math.sin(state.time * z.sweepSpeed + z.phase) * z.sweepAmp;
+        z.x = z.basePos + harmonic;
       } else {
-        z.y = z.basePos + Math.sin(state.time * z.sweepSpeed + z.phase) * z.sweepAmp;
+        z.y = z.basePos + harmonic;
       }
 
-      if (!pz.solved && z.state === 'active' && z.intensity > 0.35 && bat.shieldGrace <= 0) {
-        const half = z.width * 0.5;
+      if (pz.solved) continue;
+      const half = z.width * 0.5;
+
+      // Check ALL reflectors + the Catoptric Rig for warn/crushing overlap!
+      const entities = [rig].concat(state.reflectors);
+      for (let ei = 0; ei < entities.length; ei++) {
+        const ent = entities[ei];
         const hit =
           z.axis === 'x'
-            ? Math.abs(activeTarget.x - z.x) < half
-            : Math.abs(activeTarget.y - z.y) < half;
-        if (hit) {
+            ? Math.abs(ent.x - z.x) < half
+            : Math.abs(ent.y - z.y) < half;
+        if (!hit) continue;
+
+        if (z.state === 'warn' && ent.hazardState !== 'crushing') {
+          ent.hazardState = 'warn';
+        } else if (z.state === 'active' && z.intensity > 0.35 && bat.shieldGrace <= 0) {
+          ent.hazardState = 'crushing';
           inCrushingZone = true;
-          consumeBattery(z.drainRate * dt);
-          // Subtle hydrodynamic pushback nudge toward nearest safe edge
+          threatenedCount += 1;
+
+          // Push reflectors & rig gently out of alignment to force rapid repositioning
+          const pushForce = ent === rig ? 150 : 120;
           if (z.axis === 'x') {
-            const pushDir = activeTarget.x >= z.x ? 1 : -1;
-            activeTarget.vx += pushDir * 140 * dt;
+            const pushDir = ent.x >= z.x ? 1 : -1;
+            ent.vx += pushDir * pushForce * dt;
           } else {
-            const pushDir = activeTarget.y >= z.y ? 1 : -1;
-            activeTarget.vy += pushDir * 140 * dt;
+            const pushDir = ent.y >= z.y ? 1 : -1;
+            ent.vy += pushDir * pushForce * dt;
+          }
+
+          // Subtle torsional disturbance on reflectors caught inside crushing fronts
+          if (ent !== rig) {
+            ent.targetAngle += Math.sin(state.time * 4.5 + ei) * 0.22 * dt;
           }
         }
       }
     }
 
+    if (inCrushingZone) {
+      const totalDrain = Math.min(46, 18 + threatenedCount * 10);
+      consumeBattery(totalDrain * dt);
+    }
+
     state.depthHazardActive = inCrushingZone;
     state.depthHazardState = inCrushingZone ? 'crushing' : anyWarnZone ? 'warn' : 'clear';
+    state.threatenedCount = threatenedCount;
   }
 
   function syncHud() {
