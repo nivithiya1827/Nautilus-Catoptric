@@ -61,6 +61,7 @@
   const beamChainEl = document.getElementById('beam-chain');
   const dockPodsEl = document.getElementById('dock-pods');
   const batStatusEl = document.getElementById('bat-status');
+  const hudBatteriesEl = document.getElementById('hud-batteries');
   const batFillA = document.getElementById('bat-fill-a');
   const batFillB = document.getElementById('bat-fill-b');
   const batPctA = document.getElementById('bat-pct-a');
@@ -94,7 +95,7 @@
       bat.cellB -= takeB;
       rem -= takeB;
     }
-    bat.rechargeDelay = 0.85;
+    bat.rechargeDelay = 1.15;
     if (totalBattery() <= 0.1) {
       bat.cellA = 0;
       bat.cellB = 0;
@@ -114,27 +115,27 @@
       const putA = Math.min(100 - bat.cellA, add);
       bat.cellA += putA;
     }
-    if (bat.depleted && totalBattery() >= 16) {
+    if (bat.depleted && totalBattery() >= 22) {
       bat.depleted = false;
     }
   }
 
   function triggerDash(dirX, dirY) {
     const bat = state.battery;
-    const DASH_COST = 20;
-    if (
-      bat.dashCooldown > 0 ||
-      bat.depleted ||
-      bat.dashCharges < 1 ||
-      totalBattery() < 8
-    ) {
-      return false;
-    }
-
     const target =
       state.selectedId !== 'rig'
         ? state.reflectors.find(function (r) { return r.id === state.selectedId; }) || state.rig
         : state.rig;
+    const isEmergency = target.hazardState === 'crushing' || state.depthHazardActive;
+    const DASH_COST = isEmergency ? 38 : 30;
+    if (
+      bat.dashCooldown > 0 ||
+      bat.depleted ||
+      bat.dashCharges < 1 ||
+      totalBattery() < 12
+    ) {
+      return false;
+    }
 
     let dx = dirX;
     let dy = dirY;
@@ -190,7 +191,8 @@
         const destX = p.x;
         const destY = p.y - 148;
         const dist = Math.hypot(destX - refl.x, destY - refl.y);
-        const cost = G.clamp(12 + dist * 0.045, 14, 34);
+        const isEmergency = refl.hazardState === 'crushing' || state.depthHazardActive;
+        const cost = G.clamp((isEmergency ? 24 : 18) + dist * 0.058, 20, 44);
         consumeBattery(cost);
         bat.dashCharges = Math.max(0, bat.dashCharges - 1);
         bat.dashTimer = 0.28;
@@ -935,10 +937,10 @@
     }
     const wantsBoost = Boolean(keys.KeyF) && (moveX !== 0 || moveY !== 0) && !state.precisionMode;
     bat.boosting = wantsBoost && !bat.depleted && totalBattery() > 0;
-    const speedBoostMult = bat.boosting ? 1.95 : 1.0;
+    const speedBoostMult = bat.boosting ? 1.95 : bat.depleted ? 0.62 : 1.0;
 
     if (bat.boosting) {
-      consumeBattery(28 * dt);
+      consumeBattery((activeRefl ? 36 : 32) * dt);
       bat.recharging = false;
     } else {
       bat.rechargeDelay = Math.max(0, bat.rechargeDelay - dt);
@@ -1661,14 +1663,22 @@
     if (dashCountEl) {
       dashCountEl.textContent = bat.dashCharges + '/' + bat.dashMaxCharges;
     }
+    const totalPct = Math.round((totalBattery() / 200) * 100);
+    if (hudBatteriesEl) {
+      hudBatteriesEl.classList.toggle('warn-low', totalPct < 45 && totalPct >= 22);
+      hudBatteriesEl.classList.toggle('critical', bat.depleted || totalPct < 22);
+    }
     if (batStatusEl) {
       batStatusEl.classList.remove('draining', 'charging', 'low');
-      if (state.depthHazardActive) {
+      if (bat.depleted || totalPct < 22) {
+        batStatusEl.textContent = bat.depleted ? 'DEPLETED' : 'CRITICAL';
+        batStatusEl.classList.add('low');
+      } else if (state.depthHazardActive) {
         batStatusEl.textContent = 'CRUSHING';
         batStatusEl.classList.add('low');
-      } else if (bat.depleted || totalBattery() < 28) {
-        batStatusEl.textContent = bat.depleted ? 'DEPLETED' : 'LOW POWER';
-        batStatusEl.classList.add('low');
+      } else if (totalPct < 45) {
+        batStatusEl.textContent = 'LOW POWER';
+        batStatusEl.classList.add('draining');
       } else if (bat.dashTimer > 0) {
         batStatusEl.textContent = 'DASH';
         batStatusEl.classList.add('draining');
@@ -1883,7 +1893,18 @@
       if (celebrationVignette) celebrationVignette.classList.add('visible');
     } else if (state.depthHazardActive) {
       statusBanner.classList.add('visible', 'danger');
-      statusText.textContent = 'CRUSHING DEPTH — MOVE CLEAR OF PRESSURE FRONT';
+      statusText.textContent =
+        bat.depleted || totalPct < 22
+          ? 'CRITICAL BATTERY & CRUSHING DEPTH — EVACUATE NOW'
+          : 'CRUSHING DEPTH — MOVE CLEAR OF PRESSURE FRONT';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
+    } else if (bat.depleted || totalPct < 22) {
+      statusBanner.classList.add('visible', 'danger');
+      statusText.textContent = bat.depleted
+        ? 'BATTERY DEPLETED — PAUSE FOR SOLAR RECHARGE'
+        : 'CRITICAL BATTERY (' + totalPct + '%) — CONSERVE DASHES';
       if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');
