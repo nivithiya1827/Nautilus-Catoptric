@@ -748,6 +748,8 @@
 
     // High-speed movement boost (Hold F) powered by the dual-battery reserve
     const bat = state.battery;
+    const levelDef = N.LEVELS[state.levelId] || N.LEVELS[1];
+    const strategicBat = Boolean(levelDef.strategicBattery);
     bat.dashCooldown = Math.max(0, bat.dashCooldown - dt);
     bat.dashTimer = Math.max(0, bat.dashTimer - dt);
     const wantsBoost = Boolean(keys.KeyF) && (moveX !== 0 || moveY !== 0) && !state.precisionMode;
@@ -762,7 +764,9 @@
       if (bat.rechargeDelay <= 0 && totalBattery() < 200) {
         // Faster solar trickle recharge when sunlight is actively hitting mirrors or receivers!
         const solarActive = Boolean(state.beam && (state.beam.reflectorsHit.size > 0 || state.beam.hitsReceiver));
-        rechargeBattery((solarActive ? 16 : 7.5) * dt);
+        const baseRate = strategicBat ? 5.0 : 7.5;
+        const solarRate = strategicBat ? 14.0 : 16.0;
+        rechargeBattery((solarActive ? solarRate : baseRate) * dt);
         bat.recharging = true;
       } else {
         bat.recharging = false;
@@ -823,18 +827,36 @@
       const isDraggingMove = state.drag && state.drag.mode === 'move' && state.drag.id === r.id;
 
       if (isDraggingMove) {
-        // Weighted underwater follow toward pointer drag target
-        const follow = Math.min(1, dt * 14);
-        r.vx = (r.targetX - r.x) * 8;
-        r.vy = (r.targetY - r.y) * 8;
-        r.x = G.lerp(r.x, r.targetX, follow);
-        r.y = G.lerp(r.y, r.targetY, follow);
+        // In Strategic Battery mode, dragging a reflector consumes battery proportionally to distance
+        const prevX = r.x;
+        const prevY = r.y;
+        const canMove = !strategicBat || (!bat.depleted && totalBattery() > 0);
+        if (canMove) {
+          const follow = Math.min(1, dt * 14);
+          r.vx = (r.targetX - r.x) * 8;
+          r.vy = (r.targetY - r.y) * 8;
+          r.x = G.lerp(r.x, r.targetX, follow);
+          r.y = G.lerp(r.y, r.targetY, follow);
+          if (strategicBat) {
+            const moved = Math.hypot(r.x - prevX, r.y - prevY);
+            if (moved > 0.25) consumeBattery(moved * 0.085);
+          }
+        } else {
+          r.vx = 0;
+          r.vy = 0;
+          r.targetX = r.x;
+          r.targetY = r.y;
+        }
         r.thrustDirX = 0;
         r.thrustDirY = 0;
       } else {
         const isKeyboardActive = activeRefl && activeRefl.id === r.id;
-        const rmx = isKeyboardActive ? moveX : 0;
-        const rmy = isKeyboardActive ? moveY : 0;
+        const canMoveKey = !strategicBat || (!bat.depleted && totalBattery() > 0);
+        const rmx = isKeyboardActive && canMoveKey ? moveX : 0;
+        const rmy = isKeyboardActive && canMoveKey ? moveY : 0;
+        if (strategicBat && (rmx !== 0 || rmy !== 0) && !bat.boosting) {
+          consumeBattery(14 * dt);
+        }
         const rAccel = 520 * fineFactor * speedBoostMult;
         r.vx += rmx * rAccel * dt;
         r.vy += rmy * rAccel * dt;
@@ -1014,15 +1036,28 @@
       state.lightSparks.splice(0, state.lightSparks.length - 90);
     }
 
-    // 4. Multi-receiver Puzzle Progression & Solar Receiver charging
+    // 4. Multi-receiver Strategic Puzzle Progression (requires concentrated sunlight + battery balance)
     const receivers = state.receivers && state.receivers.length ? state.receivers : [state.receiver];
     const pz = state.puzzle;
     const def = N.LEVELS[state.levelId] || N.LEVELS[1];
     const reqRefls = def.requiredReflectors || 2;
+    const minFlux = def.minFlux || 0;
     const reflCount = beam.reflectorsHit.size;
     const allRecsHit = beam.allReceiversHit;
-    const validPuzzleHit = allRecsHit && reflCount >= reqRefls;
-    pz.needsBothWarning = beam.hitsReceiver && (!allRecsHit || reflCount < reqRefls);
+
+    let anyLowFlux = false;
+    let allConcentrated = allRecsHit;
+    for (let i = 0; i < receivers.length; i++) {
+      const rObj = receivers[i];
+      const hitInfo = beam.receiverHits && beam.receiverHits[rObj.id];
+      const concentrated = Boolean(hitInfo && hitInfo.flux >= minFlux);
+      if (hitInfo && minFlux > 0 && hitInfo.flux < minFlux) anyLowFlux = true;
+      if (!concentrated) allConcentrated = false;
+    }
+
+    const validPuzzleHit = allConcentrated && reflCount >= reqRefls;
+    pz.lowFluxWarning = anyLowFlux;
+    pz.needsBothWarning = beam.hitsReceiver && !anyLowFlux && (!allRecsHit || reflCount < reqRefls);
 
     if (!pz.solved) {
       pz.elapsed += dt;
@@ -1036,9 +1071,13 @@
       const rObj = receivers[i];
       const hitInfo = beam.receiverHits && beam.receiverHits[rObj.id];
       rObj.receiving = Boolean(hitInfo);
+      const concentrated = Boolean(hitInfo && hitInfo.flux >= minFlux);
 
-      if (rObj.receiving && reflCount >= reqRefls) {
+      if (concentrated && reflCount >= reqRefls) {
         rObj.charge = G.clamp(rObj.charge + 0.54 * dt, 0, 1);
+      } else if (hitInfo && !concentrated && !pz.solved) {
+        // Low-flux hit teases charge at 38% until player repositions reflectors closer
+        rObj.charge = G.lerp(rObj.charge, 0.38, Math.min(1, dt * 4));
       } else if (rObj.receiving && !pz.solved) {
         rObj.charge = G.lerp(rObj.charge, 0.24, Math.min(1, dt * 4));
       } else if (!pz.solved) {
@@ -1071,7 +1110,8 @@
       );
       const speedBonus = Math.round(Math.max(0, def.parTime * 1.8 - pz.solveTime) * 18);
       const fluxBonus = Math.round(pz.solvedFlux * 650);
-      pz.score = def.baseScore + fluxBonus + speedBonus;
+      const batEfficiencyBonus = strategicBat ? Math.round((totalBattery() / 200) * 450) : 0;
+      pz.score = def.baseScore + fluxBonus + speedBonus + batEfficiencyBonus;
       pz.stars = pz.score >= def.baseScore + 780 ? 3 : pz.score >= def.baseScore + 460 ? 2 : 1;
 
       if (state.levelId === 1 && state.maxUnlockedLevel < 2) {
@@ -1336,6 +1376,12 @@
         }
       }
       if (celebrationVignette) celebrationVignette.classList.add('visible');
+    } else if (pz.lowFluxWarning) {
+      statusBanner.classList.add('visible', 'warn');
+      statusText.textContent = 'LOW FLUX — POSITION REFLECTORS CLOSER TO CONCENTRATE LIGHT';
+      if (completeBackdrop) completeBackdrop.classList.remove('visible');
+      if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
+      if (celebrationVignette) celebrationVignette.classList.remove('visible');
     } else if (pz.needsBothWarning) {
       statusBanner.classList.add('visible', 'warn');
       statusText.textContent =

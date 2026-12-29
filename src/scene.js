@@ -343,10 +343,12 @@
       parTime: 44,
       energyTarget: 1850,
       requiredReflectors: 3,
+      minFlux: 0.36, // Both receivers need concentrated sunlight (>= 36% flux)
+      strategicBattery: true, // Moving reflectors draws from dual-battery reserve
       objectives: [
         'Align <strong>R1</strong> to Splitter <strong>R2</strong>',
-        'Split <strong>R2</strong> to <strong>S1</strong> &amp; <strong>R3</strong>',
-        'Energize both <strong>S1</strong> &amp; <strong>S2</strong>'
+        'Keep flux &ge; <strong>36%</strong> on <strong>S1</strong> &amp; <strong>S2</strong>',
+        'Conserve <strong>Battery</strong> &amp; lock both'
       ]
     }
   };

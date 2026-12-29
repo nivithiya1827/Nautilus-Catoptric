@@ -1279,11 +1279,35 @@
     ctx.arc(-2, -2, 19, -Math.PI * 0.85, -Math.PI * 0.42);
     ctx.stroke();
 
-    // Receiver label underneath pedestal
+    // Receiver label & live concentrated flux readout (on Strategic Level 3)
+    const def = N.LEVELS[state.levelId] || N.LEVELS[1];
+    const minFlux = def.minFlux || 0;
+    const hitInfo =
+      state.beam && state.beam.receiverHits ? state.beam.receiverHits[rec.id] : null;
+    const fluxPct = hitInfo ? Math.round(hitInfo.flux * 100) : 0;
+    const isLowFlux = Boolean(hitInfo && minFlux > 0 && hitInfo.flux < minFlux);
+
     ctx.font = '700 10px ui-monospace, Consolas, monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = energized ? '#7cfce0' : '#f2c777';
+    ctx.fillStyle = isLowFlux ? '#ff9f7f' : energized ? '#7cfce0' : '#f2c777';
     ctx.fillText(rec.label || 'SOLAR RECEIVER', 0, 82);
+
+    if (minFlux > 0 && !rec.completed) {
+      ctx.font = '700 9px ui-monospace, Consolas, monospace';
+      if (hitInfo) {
+        ctx.fillStyle = isLowFlux ? '#ff8b6b' : '#7cfce0';
+        ctx.fillText(
+          isLowFlux
+            ? 'LOW FLUX ' + fluxPct + '% (<' + Math.round(minFlux * 100) + '%)'
+            : 'CONCENTRATED ' + fluxPct + '%',
+          0,
+          96
+        );
+      } else {
+        ctx.fillStyle = 'rgba(203, 226, 238, 0.52)';
+        ctx.fillText('MIN ' + Math.round(minFlux * 100) + '% FLUX', 0, 96);
+      }
+    }
 
     ctx.restore();
   }
