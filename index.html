@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nautilus Catoptric — Abyssal Trench</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-label="Nautilus Catoptric 2D abyssal trench interactive environment"></canvas>
+
+    <!-- Top-left minimal diegetic title plate -->
+    <header class="hud-plate hud-title">
+      <div class="eyebrow">SECTOR VII &middot; 3,840 M</div>
+      <h1>Nautilus Catoptric</h1>
+    </header>
+
+    <!-- Top-right optical telemetry -->
+    <aside class="hud-plate hud-telemetry" aria-live="polite">
+      <div class="metric">
+        <span class="metric-label">BOUNCES</span>
+        <span class="metric-value" id="hud-bounces">0</span>
+      </div>
+      <div class="metric-divider"></div>
+      <div class="metric">
+        <span class="metric-label">RECEIVER</span>
+        <div class="charge-track">
+          <div class="charge-fill" id="hud-charge-bar"></div>
+        </div>
+        <span class="metric-value" id="hud-charge">0%</span>
+      </div>
+      <div class="metric-divider"></div>
+      <div class="metric">
+        <span class="metric-label">ACTIVE</span>
+        <span class="metric-value badge" id="hud-active">RIG</span>
+      </div>
+    </aside>
+
+    <!-- Receiver lock banner (appears subtly when energized) -->
+    <div id="status-banner" class="status-banner" aria-live="polite">
+      <span class="status-dot"></span>
+      <span id="status-text">SOLAR CONDUIT ENERGIZED</span>
+    </div>
+
+    <!-- Bottom control legend & quick actions -->
+    <footer class="hud-bar">
+      <div class="controls-legend">
+        <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Pilot Rig</span>
+        <span><kbd>Mouse</kbd> Aim Beam</span>
+        <span><kbd>Drag</kbd> Move / Rotate Reflectors</span>
+        <span><kbd>Scroll</kbd> or <kbd>Q</kbd><kbd>E</kbd> Tilt</span>
+        <span><kbd>1</kbd><kbd>2</kbd><kbd>Tab</kbd> Select</span>
+        <span><kbd>Space</kbd> Sonar</span>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-align" type="button" title="Align reflectors to show a 2-bounce path">Align</button>
+        <button id="btn-reset" type="button" title="Reset rig and reflectors (R)">Reset</button>
+        <button id="btn-audio" type="button" aria-pressed="false" title="Toggle underwater audio (M)">Sound: Off</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="src/geometry.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/scene.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

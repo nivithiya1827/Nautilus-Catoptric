@@ -1,0 +1,1248 @@
+(function (global) {
+  'use strict';
+
+  const N = (global.Nautilus = global.Nautilus || {});
+  const G = N.Geometry;
+  const W = N.WORLD_W;
+  const H = N.WORLD_H;
+
+  function tracePolygon(ctx, pts) {
+    if (!pts.length) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.closePath();
+  }
+
+  function drawAbyssBackdrop(ctx, t) {
+    // Deep oceanic vertical gradient extending well beyond logical world bounds
+    const grad = ctx.createLinearGradient(0, -140, 0, H + 160);
+    grad.addColorStop(0.0, '#124b6b');
+    grad.addColorStop(0.18, '#0c3652');
+    grad.addColorStop(0.45, '#07223a');
+    grad.addColorStop(0.76, '#041426');
+    grad.addColorStop(1.0, '#020812');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-500, -300, W + 1000, H + 600);
+
+    // Subtle sunlit canyon aperture halo above the trench
+    const skyGlow = ctx.createRadialGradient(W * 0.42, -90, 40, W * 0.46, 80, 660);
+    skyGlow.addColorStop(0.0, 'rgba(130, 224, 245, 0.28)');
+    skyGlow.addColorStop(0.35, 'rgba(48, 136, 172, 0.14)');
+    skyGlow.addColorStop(1.0, 'rgba(6, 26, 46, 0)');
+    ctx.fillStyle = skyGlow;
+    ctx.fillRect(-500, -300, W + 1000, H + 600);
+
+    // Animated caustic god-rays pouring down from surface opening
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const rays = [
+      { x: 200, w: 120, tilt: 95, spd: 0.45, a: 0.07 },
+      { x: 370, w: 165, tilt: 135, spd: 0.34, a: 0.085 },
+      { x: 585, w: 130, tilt: 110, spd: 0.52, a: 0.06 },
+      { x: 820, w: 150, tilt: 145, spd: 0.39, a: 0.055 },
+      { x: 1020, w: 95, tilt: 120, spd: 0.48, a: 0.04 }
+    ];
+    for (let i = 0; i < rays.length; i++) {
+      const r = rays[i];
+      const sway = Math.sin(t * r.spd + i * 1.9) * 28;
+      const topX = r.x + sway;
+      const g = ctx.createLinearGradient(topX, -120, topX + r.tilt, H * 0.85);
+      g.addColorStop(0, 'rgba(128, 228, 245, ' + (r.a * 1.4) + ')');
+      g.addColorStop(0.45, 'rgba(84, 192, 220, ' + r.a + ')');
+      g.addColorStop(1, 'rgba(18, 60, 88, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(topX - r.w * 0.32, -130);
+      ctx.lineTo(topX + r.w * 0.32, -130);
+      ctx.lineTo(topX + r.tilt + r.w * 1.05, H + 40);
+      ctx.lineTo(topX + r.tilt - r.w * 0.72, H + 40);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawParallaxRidges(ctx, parallax) {
+    for (let i = 0; i < parallax.length; i++) {
+      const layer = parallax[i];
+      tracePolygon(ctx, layer.points);
+      ctx.fillStyle = layer.color;
+      ctx.fill();
+
+      // Delicate cool rim along ridge tops
+      ctx.beginPath();
+      ctx.moveTo(layer.points[0].x, layer.points[0].y);
+      for (let j = 1; j < layer.points.length - 2; j++) {
+        ctx.lineTo(layer.points[j].x, layer.points[j].y);
+      }
+      ctx.strokeStyle = i === 0 ? 'rgba(92, 178, 210, 0.14)' : 'rgba(66, 150, 184, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  function drawNautilusSubmarine(ctx, state) {
+    const sub = state.submarine;
+    const t = state.time;
+    const beacon = sub.beaconPower;
+
+    ctx.save();
+    ctx.translate(sub.x, sub.y);
+    ctx.rotate(Math.sin(t * 0.38) * 0.018);
+    ctx.scale(sub.scale, sub.scale);
+
+    // Distant atmospheric sonar sweep cone from conning tower
+    ctx.save();
+    const sweep = -0.35 + Math.sin(t * 0.72) * 0.28;
+    const coneGrad = ctx.createRadialGradient(34, -56, 8, 34, -56, 260);
+    coneGrad.addColorStop(0, 'rgba(96, 232, 224, ' + (0.14 + beacon * 0.12) + ')');
+    coneGrad.addColorStop(1, 'rgba(38, 160, 180, 0)');
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(34, -56);
+    ctx.arc(34, -56, 260, sweep - 0.16, sweep + 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Soft silhouette ambient glow behind submarine
+    const hullHalo = ctx.createRadialGradient(0, 0, 40, 0, 0, 310);
+    hullHalo.addColorStop(0, 'rgba(42, 128, 162, 0.18)');
+    hullHalo.addColorStop(1, 'rgba(6, 24, 42, 0)');
+    ctx.fillStyle = hullHalo;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 320, 118, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Forward headlamp cone cutting softly into left trench haze
+    const lampGrad = ctx.createLinearGradient(-260, 6, -540, 26);
+    lampGrad.addColorStop(0, 'rgba(255, 228, 152, 0.24)');
+    lampGrad.addColorStop(0.55, 'rgba(232, 198, 122, 0.07)');
+    lampGrad.addColorStop(1, 'rgba(232, 198, 122, 0)');
+    ctx.fillStyle = lampGrad;
+    ctx.beginPath();
+    ctx.moveTo(-258, -4);
+    ctx.lineTo(-540, -54);
+    ctx.lineTo(-540, 92);
+    ctx.lineTo(-258, 18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tether cables drooping into the abyss behind the submarine
+    ctx.strokeStyle = 'rgba(18, 46, 68, 0.72)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-160, 36);
+    ctx.quadraticCurveTo(-210, 118, -280, 190);
+    ctx.moveTo(140, 38);
+    ctx.quadraticCurveTo(188, 126, 250, 200);
+    ctx.stroke();
+
+    // Spinning stern propeller blades
+    ctx.save();
+    ctx.translate(274, 4);
+    const bladeScale = Math.cos(sub.propPhase);
+    ctx.fillStyle = '#4f402c';
+    ctx.strokeStyle = 'rgba(238, 194, 112, 0.42)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, -14 * Math.abs(bladeScale) - 4, 4.5, 16 * Math.abs(bladeScale) + 6, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 14 * Math.abs(bladeScale) + 4, 4.5, 16 * Math.abs(bladeScale) + 6, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Rear rudder & dorsal stabilizer fins
+    ctx.fillStyle = '#0f283b';
+    ctx.strokeStyle = 'rgba(128, 192, 214, 0.2)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(185, -20);
+    ctx.lineTo(246, -54);
+    ctx.lineTo(254, -22);
+    ctx.lineTo(242, 42);
+    ctx.lineTo(192, 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Conning tower (Nautilus-inspired stepped brass & iron sail)
+    const towerGrad = ctx.createLinearGradient(0, -90, 0, -24);
+    towerGrad.addColorStop(0, '#274d68');
+    towerGrad.addColorStop(1, '#0f273a');
+    ctx.fillStyle = towerGrad;
+    ctx.beginPath();
+    ctx.moveTo(-42, -28);
+    ctx.lineTo(-22, -72);
+    ctx.lineTo(56, -72);
+    ctx.lineTo(86, -28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(218, 166, 92, 0.34)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Periscope mast & antenna spar
+    ctx.strokeStyle = '#3c6178';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(12, -72);
+    ctx.lineTo(12, -104);
+    ctx.lineTo(0, -104);
+    ctx.moveTo(34, -72);
+    ctx.lineTo(34, -92);
+    ctx.stroke();
+
+    // Conning tower beacon light (brightens dramatically when receiver charges!)
+    const beaconR = 4.5 + beacon * 4;
+    const beaconGlow = ctx.createRadialGradient(34, -94, 1, 34, -94, 24 + beacon * 28);
+    beaconGlow.addColorStop(0, beacon > 0.4 ? 'rgba(46, 242, 194, 0.95)' : 'rgba(255, 210, 120, 0.85)');
+    beaconGlow.addColorStop(1, 'rgba(46, 242, 194, 0)');
+    ctx.fillStyle = beaconGlow;
+    ctx.beginPath();
+    ctx.arc(34, -94, 24 + beacon * 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = beacon > 0.4 ? '#9cffdf' : '#ffdfa0';
+    ctx.beginPath();
+    ctx.arc(34, -94, beaconR * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main riveted submarine hull
+    const hullGrad = ctx.createLinearGradient(0, -48, 0, 52);
+    hullGrad.addColorStop(0.0, '#2a5673');
+    hullGrad.addColorStop(0.28, '#173850');
+    hullGrad.addColorStop(0.68, '#0c2234');
+    hullGrad.addColorStop(1.0, '#071422');
+
+    ctx.beginPath();
+    ctx.moveTo(-268, 8);
+    ctx.bezierCurveTo(-240, -34, -155, -46, -24, -44);
+    ctx.bezierCurveTo(118, -42, 224, -28, 272, 4);
+    ctx.bezierCurveTo(222, 34, 118, 48, -28, 48);
+    ctx.bezierCurveTo(-155, 48, -238, 36, -268, 8);
+    ctx.closePath();
+    ctx.fillStyle = hullGrad;
+    ctx.fill();
+
+    // Dorsal rim highlight reflecting distant surface light
+    ctx.beginPath();
+    ctx.moveTo(-258, 3);
+    ctx.bezierCurveTo(-232, -32, -150, -44, -24, -42);
+    ctx.bezierCurveTo(116, -40, 218, -26, 266, 2);
+    ctx.strokeStyle = 'rgba(138, 218, 238, 0.32)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Signature Nautilus brass dorsal spine & serrated crest
+    ctx.strokeStyle = 'rgba(208, 152, 74, 0.44)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-195, -28);
+    ctx.lineTo(-42, -36);
+    ctx.moveTo(86, -33);
+    ctx.lineTo(188, -20);
+    ctx.stroke();
+
+    // Vertical hull plate seams & faint rivet ticks
+    ctx.strokeStyle = 'rgba(5, 14, 24, 0.55)';
+    ctx.lineWidth = 1.4;
+    const seams = [-165, -92, -14, 62, 134, 198];
+    for (let i = 0; i < seams.length; i++) {
+      const sx = seams[i];
+      ctx.beginPath();
+      ctx.moveTo(sx, -38 + Math.abs(sx) * 0.06);
+      ctx.lineTo(sx, 42 - Math.abs(sx) * 0.07);
+      ctx.stroke();
+    }
+
+    // Horizontal brass belly band
+    ctx.strokeStyle = 'rgba(206, 154, 78, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-244, 12);
+    ctx.quadraticCurveTo(0, 22, 248, 8);
+    ctx.stroke();
+
+    // Forward brass prow ram & glowing glass bow eye
+    ctx.fillStyle = '#c0873b';
+    ctx.beginPath();
+    ctx.moveTo(-278, 8);
+    ctx.lineTo(-258, -1);
+    ctx.lineTo(-258, 17);
+    ctx.closePath();
+    ctx.fill();
+
+    // Row of warm glowing Nautilus brass portholes
+    const portholes = [-142, -98, -54, -10, 34, 78, 122];
+    for (let i = 0; i < portholes.length; i++) {
+      const px = portholes[i];
+      const py = -6 + Math.sin(i * 0.5) * 2;
+      const flicker = 0.85 + 0.15 * Math.sin(t * 2.1 + i * 1.4);
+      const isMain = i === 2 || i === 3;
+      const r = isMain ? 10 : 7;
+
+      const pg = ctx.createRadialGradient(px, py, 1, px, py, r * 3.1);
+      if (beacon > 0.55) {
+        pg.addColorStop(0, 'rgba(130, 255, 222, ' + (0.72 * flicker) + ')');
+        pg.addColorStop(0.5, 'rgba(46, 242, 194, ' + (0.24 * flicker) + ')');
+        pg.addColorStop(1, 'rgba(46, 242, 194, 0)');
+      } else {
+        pg.addColorStop(0, 'rgba(255, 214, 132, ' + (0.68 * flicker) + ')');
+        pg.addColorStop(0.5, 'rgba(222, 146, 56, ' + (0.22 * flicker) + ')');
+        pg.addColorStop(1, 'rgba(222, 146, 56, 0)');
+      }
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(px, py, r * 3.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = beacon > 0.55 ? '#b9ffea' : '#ffe1a1';
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#9c6e30';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Main arched bridge viewport on conning tower
+    ctx.fillStyle = beacon > 0.55 ? 'rgba(150, 255, 228, 0.85)' : 'rgba(255, 218, 138, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(-14, -60, 48, 11, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#a47533';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Forward hydroplane diving vane
+    ctx.fillStyle = '#18364a';
+    ctx.beginPath();
+    ctx.moveTo(-194, 16);
+    ctx.lineTo(-150, 12);
+    ctx.lineTo(-138, 22);
+    ctx.lineTo(-190, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle atmospheric water tint strictly along hull contour (no rectangular seam)
+    ctx.beginPath();
+    ctx.moveTo(-268, 8);
+    ctx.bezierCurveTo(-240, -34, -155, -46, -24, -44);
+    ctx.bezierCurveTo(118, -42, 224, -28, 272, 4);
+    ctx.bezierCurveTo(222, 34, 118, 48, -28, 48);
+    ctx.bezierCurveTo(-155, 48, -238, 36, -268, 8);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(10, 42, 66, 0.18)';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawVentsAndPlumes(ctx, state) {
+    const t = state.time;
+    for (let i = 0; i < state.vents.length; i++) {
+      const v = state.vents[i];
+      // Chimney silhouette
+      ctx.save();
+      ctx.fillStyle = '#0c1f2e';
+      ctx.beginPath();
+      ctx.moveTo(v.x - v.radius * 1.6, v.y + 42);
+      ctx.lineTo(v.x - v.radius * 0.85, v.y);
+      ctx.lineTo(v.x + v.radius * 0.85, v.y);
+      ctx.lineTo(v.x + v.radius * 1.5, v.y + 42);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle warm mineral glow at vent mouth
+      const glow = ctx.createRadialGradient(v.x, v.y, 1, v.x, v.y, 26);
+      glow.addColorStop(0, 'rgba(244, 148, 66, 0.34)');
+      glow.addColorStop(1, 'rgba(244, 148, 66, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(v.x, v.y, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Soft rising smoke/mineral puffs
+      for (let p = 0; p < 5; p++) {
+        const life = ((t * 0.24 + p * 0.2 + v.phase) % 1);
+        const py = v.y - life * 115;
+        const px = v.x + Math.sin(life * 5.2 + v.phase + p) * (8 + life * 14);
+        const pr = 7 + life * 24;
+        ctx.fillStyle = 'rgba(24, 58, 76, ' + ((1 - life) * 0.22) + ')';
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawKelp(ctx, kelp, t) {
+    ctx.save();
+    for (let i = 0; i < kelp.length; i++) {
+      const k = kelp[i];
+      const segLen = k.height / k.segments;
+      let px = k.x;
+      let py = k.y;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      for (let s = 1; s <= k.segments; s++) {
+        const ratio = s / k.segments;
+        const sway = Math.sin(t * 1.15 + k.phase + s * 0.65) * (6 + ratio * 18);
+        const nx = k.x + sway;
+        const ny = k.y - s * segLen;
+        ctx.quadraticCurveTo(px, (py + ny) * 0.5, nx, ny);
+        px = nx;
+        py = ny;
+      }
+      ctx.strokeStyle = k.hue;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Tiny bioluminescent tip frond
+      const tipGlow = 0.28 + 0.2 * Math.sin(t * 1.8 + k.phase);
+      ctx.fillStyle = 'rgba(56, 232, 206, ' + tipGlow + ')';
+      ctx.beginPath();
+      ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawTrenchRocks(ctx, state) {
+    const polys = [
+      { pts: state.trench.floorRidge, rimStart: 1, rimEnd: 16 },
+      { pts: state.trench.leftWall, rimStart: 1, rimEnd: 8 },
+      { pts: state.trench.rightWall, rimStart: 3, rimEnd: 9 }
+    ];
+
+    for (let i = 0; i < polys.length; i++) {
+      const item = polys[i];
+      tracePolygon(ctx, item.pts);
+
+      const rockGrad = ctx.createLinearGradient(0, 120, 0, H + 60);
+      rockGrad.addColorStop(0, '#0f293c');
+      rockGrad.addColorStop(0.55, '#081826');
+      rockGrad.addColorStop(1, '#040b14');
+      ctx.fillStyle = rockGrad;
+      ctx.fill();
+
+      // Faceted inner basalt highlights
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(90, 168, 198, 0.1)';
+      ctx.lineWidth = 1.5;
+      for (let x = -80; x < W + 120; x += 92) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x - 36, H);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Cool abyssal top/inner edge rim light
+      ctx.beginPath();
+      ctx.moveTo(item.pts[item.rimStart].x, item.pts[item.rimStart].y);
+      for (let j = item.rimStart + 1; j <= item.rimEnd; j++) {
+        ctx.lineTo(item.pts[j].x, item.pts[j].y);
+      }
+      ctx.strokeStyle = 'rgba(116, 196, 224, 0.28)';
+      ctx.lineWidth = 2.6;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+
+    // Subtle sunken salvage rib & anchor on left trench shelf for storytelling
+    ctx.save();
+    ctx.strokeStyle = 'rgba(54, 72, 82, 0.68)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(278, 608);
+    ctx.quadraticCurveTo(270, 566, 294, 542);
+    ctx.moveTo(298, 610);
+    ctx.quadraticCurveTo(294, 578, 314, 560);
+    ctx.stroke();
+
+    // Sunken brass ship anchor silhouette near central reef
+    ctx.strokeStyle = 'rgba(130, 96, 52, 0.55)';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(548, 502);
+    ctx.lineTo(548, 539);
+    ctx.moveTo(537, 514);
+    ctx.lineTo(559, 514);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(548, 526, 13, 0.22 * Math.PI, 0.78 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(548, 498, 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Power conduit snaking from Solar Receiver pedestal across the central basalt ridge
+    const cPts = state.conduit;
+    const power = Math.max(state.receiver.charge, state.receiver.completed ? 1 : 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cPts[0].x, cPts[0].y);
+    for (let i = 1; i < cPts.length; i++) {
+      ctx.lineTo(cPts[i].x, cPts[i].y);
+    }
+    ctx.strokeStyle = '#1b2c38';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    if (power > 0.01) {
+      ctx.strokeStyle = 'rgba(46, 242, 194, ' + (0.28 + power * 0.65) + ')';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#2ef2c2';
+      ctx.shadowBlur = 12 * power;
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = -state.time * 42 * (0.4 + power);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Small sunken trench beacon bollards along the conduit
+    const lamps = [cPts[3], cPts[6], cPts[9]];
+    for (let i = 0; i < lamps.length; i++) {
+      const lp = lamps[i];
+      ctx.save();
+      ctx.fillStyle = '#3c3024';
+      ctx.fillRect(lp.x - 4, lp.y - 12, 8, 12);
+      const on = power > (i + 1) * 0.26;
+      const col = on ? '46, 242, 194' : '120, 160, 180';
+      const lg = ctx.createRadialGradient(lp.x, lp.y - 12, 1, lp.x, lp.y - 12, on ? 28 : 10);
+      lg.addColorStop(0, 'rgba(' + col + ', ' + (on ? 0.85 : 0.22) + ')');
+      lg.addColorStop(1, 'rgba(' + col + ', 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y - 12, on ? 28 : 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = on ? '#b4ffea' : '#4f6d7e';
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y - 12, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawReflectorTethers(ctx, state) {
+    ctx.save();
+    for (let i = 0; i < state.reflectors.length; i++) {
+      const r = state.reflectors[i];
+      // Faint stabilizing anchor cable from mirror gimbal down to trench floor
+      ctx.strokeStyle = 'rgba(130, 164, 182, 0.24)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.moveTo(r.x, r.y + 18);
+      const midX = (r.x + r.anchorX) * 0.5 + Math.sin(state.time * 1.1 + i) * 7;
+      const midY = (r.y + r.anchorY) * 0.5 + 16;
+      ctx.quadraticCurveTo(midX, midY, r.anchorX, r.anchorY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Anchor weight ring on floor
+      ctx.fillStyle = '#403425';
+      ctx.strokeStyle = 'rgba(210, 160, 82, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(r.anchorX, r.anchorY, 9, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSolarBeams(ctx, state) {
+    const beam = state.beam;
+    if (!beam || !beam.segments.length) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.lineCap = 'round';
+
+    for (let i = 0; i < beam.segments.length; i++) {
+      const s = beam.segments[i];
+      const bounced = s.bounceIndex > 0;
+      const energized = beam.hitsReceiver && i === beam.segments.length - 1;
+      const pulse = 0.92 + 0.08 * Math.sin(state.time * 9 + i * 1.7);
+      const wScale = pulse * s.strength;
+
+      const outerColor = energized
+        ? 'rgba(46, 242, 194, 0.16)'
+        : bounced
+          ? 'rgba(130, 232, 255, 0.16)'
+          : 'rgba(255, 206, 102, 0.15)';
+      const midColor = energized
+        ? 'rgba(116, 255, 224, 0.42)'
+        : bounced
+          ? 'rgba(220, 248, 255, 0.42)'
+          : 'rgba(255, 228, 138, 0.42)';
+      const coreColor = 'rgba(255, 252, 232, 0.96)';
+
+      // 1. Wide volumetric water-scatter halo
+      ctx.strokeStyle = outerColor;
+      ctx.lineWidth = 42 * wScale;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+
+      // 2. Medium luminous beam jacket
+      ctx.strokeStyle = midColor;
+      ctx.lineWidth = 12 * wScale;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+
+      // 3. Crisp diamond-gold optical core
+      ctx.strokeStyle = coreColor;
+      ctx.lineWidth = 3.2 * wScale;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+
+      // Traveling photon motes along the beam
+      const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+      const count = Math.min(8, Math.max(2, Math.floor(len / 95)));
+      const dirX = (s.x2 - s.x1) / Math.max(len, 1);
+      const dirY = (s.y2 - s.y1) / Math.max(len, 1);
+      for (let m = 0; m < count; m++) {
+        const u = ((state.time * 0.9 + m / count + i * 0.23) % 1);
+        const mx = s.x1 + dirX * (u * len);
+        const my = s.y1 + dirY * (u * len);
+        ctx.fillStyle = energized ? 'rgba(182, 255, 236, 0.85)' : 'rgba(255, 248, 206, 0.82)';
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Impact caustic flare at bounce / rock / receiver hit points
+      if (s.hitKind !== 'void') {
+        const rFlare = s.hitKind === 'receiver' ? 46 : s.hitKind === 'reflector' ? 32 : 28;
+        const fGrad = ctx.createRadialGradient(s.x2, s.y2, 2, s.x2, s.y2, rFlare);
+        if (s.hitKind === 'receiver') {
+          fGrad.addColorStop(0, 'rgba(255, 255, 240, 0.95)');
+          fGrad.addColorStop(0.35, 'rgba(46, 242, 194, 0.55)');
+          fGrad.addColorStop(1, 'rgba(46, 242, 194, 0)');
+        } else if (s.hitKind === 'reflector') {
+          fGrad.addColorStop(0, 'rgba(255, 255, 244, 0.95)');
+          fGrad.addColorStop(0.32, 'rgba(138, 242, 255, 0.52)');
+          fGrad.addColorStop(1, 'rgba(138, 242, 255, 0)');
+        } else {
+          fGrad.addColorStop(0, 'rgba(255, 240, 188, 0.82)');
+          fGrad.addColorStop(0.4, 'rgba(255, 196, 98, 0.34)');
+          fGrad.addColorStop(1, 'rgba(255, 196, 98, 0)');
+        }
+        ctx.fillStyle = fGrad;
+        ctx.beginPath();
+        ctx.arc(s.x2, s.y2, rFlare, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp star sparkle on mirror hit
+        if (s.hitKind === 'reflector') {
+          ctx.strokeStyle = 'rgba(255, 255, 245, 0.72)';
+          ctx.lineWidth = 1.4;
+          const sp = 11 + Math.sin(state.time * 12 + i) * 3;
+          ctx.beginPath();
+          ctx.moveTo(s.x2 - sp, s.y2);
+          ctx.lineTo(s.x2 + sp, s.y2);
+          ctx.moveTo(s.x2, s.y2 - sp);
+          ctx.lineTo(s.x2, s.y2 + sp);
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawReflector(ctx, state, r) {
+    const isSelected = state.selectedId === r.id;
+    const isHovered = state.hovered && state.hovered.id === r.id;
+    const isHandleHovered = isHovered && state.hovered.type === 'handle';
+    const isRotating = state.drag && state.drag.mode === 'rotate' && state.drag.id === r.id;
+    const lit = r.hitGlow;
+
+    ctx.save();
+    ctx.translate(r.x, r.y);
+
+    // Subtle brass protractor arc & tick marks when selected, hovered, or lit
+    if (isSelected || isHovered || isRotating || lit > 0.2) {
+      const arcAlpha = isSelected || isRotating ? 0.65 : isHovered ? 0.45 : lit * 0.28;
+      ctx.strokeStyle = 'rgba(130, 232, 255, ' + (arcAlpha * 0.55) + ')';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r.handleDist, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        const inner = k % 6 === 0 ? r.handleDist - 7 : r.handleDist - 4;
+        ctx.strokeStyle = 'rgba(242, 199, 119, ' + (arcAlpha * 0.65) + ')';
+        ctx.lineWidth = k % 6 === 0 ? 1.6 : 1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        ctx.lineTo(Math.cos(a) * r.handleDist, Math.sin(a) * r.handleDist);
+        ctx.stroke();
+      }
+    }
+
+    // Backlight halo when energized by beam
+    if (lit > 0.05) {
+      const hg = ctx.createRadialGradient(0, 0, 8, 0, 0, 74);
+      hg.addColorStop(0, 'rgba(146, 246, 255, ' + (lit * 0.34) + ')');
+      hg.addColorStop(1, 'rgba(40, 180, 220, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rotate local frame to mirror tangent
+    ctx.rotate(r.angle);
+
+    // Outer articulated brass frame housing
+    const hl = r.halfLength;
+    ctx.fillStyle = '#332518';
+    ctx.strokeStyle = isSelected ? '#ffe09c' : '#c98e3d';
+    ctx.lineWidth = isSelected ? 2.4 : 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-hl - 6, -9, (hl + 6) * 2, 18, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing optical quartz mirror bar (double-sided reflective faces)
+    const mirrorGrad = ctx.createLinearGradient(0, -6, 0, 6);
+    mirrorGrad.addColorStop(0.0, lit > 0.1 ? '#d8fbff' : '#9ee8f5');
+    mirrorGrad.addColorStop(0.5, lit > 0.1 ? '#7ef0ff' : '#4a98b0');
+    mirrorGrad.addColorStop(1.0, lit > 0.1 ? '#e2fcff' : '#9ee8f5');
+    ctx.fillStyle = mirrorGrad;
+    ctx.beginPath();
+    ctx.roundRect(-hl, -4.5, hl * 2, 9, 4);
+    ctx.fill();
+
+    // Central brass gimbal pivot ring
+    ctx.fillStyle = '#996a2a';
+    ctx.strokeStyle = '#f2c777';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = lit > 0.1 ? '#fff7d4' : '#7ae8fa';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass end caps
+    const caps = [-hl - 4, hl + 4];
+    for (let i = 0; i < caps.length; i++) {
+      ctx.fillStyle = '#c88c3c';
+      ctx.beginPath();
+      ctx.arc(caps[i], 0, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2d1f12';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    // Rotation knob stem & brass handle (easy grab target!)
+    const hDist = r.handleDist;
+    ctx.strokeStyle = isHandleHovered || isRotating ? '#ffe09c' : 'rgba(242, 199, 119, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hl + 6, 0);
+    ctx.lineTo(hDist - 7, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = isHandleHovered || isRotating ? '#ffe2a0' : '#c88c3c';
+    ctx.strokeStyle = '#1b1610';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(hDist, 0, isHandleHovered || isRotating ? 9 : 7.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tiny rotate grip dot
+    ctx.fillStyle = '#261a0e';
+    ctx.beginPath();
+    ctx.arc(hDist, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Upright R1 / R2 label badge tucked gracefully above mirror center
+    ctx.save();
+    ctx.font = '700 10px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const badgeY = r.y - 28;
+    ctx.fillStyle = isSelected ? 'rgba(10, 42, 62, 0.92)' : 'rgba(4, 18, 32, 0.78)';
+    ctx.strokeStyle = isSelected ? '#7cf4ff' : 'rgba(242, 199, 119, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(r.x - 16, badgeY - 8, 32, 16, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isSelected ? '#9cf8ff' : '#f2c777';
+    ctx.fillText(r.label, r.x, badgeY + 0.5);
+    ctx.restore();
+  }
+
+  function drawSolarReceiver(ctx, state) {
+    const rec = state.receiver;
+    const t = state.time;
+    const charge = rec.charge;
+    const energized = rec.receiving || rec.completed;
+
+    ctx.save();
+
+    // Basalt-and-brass collector pedestal anchored to trench floor
+    ctx.fillStyle = '#222b33';
+    ctx.beginPath();
+    ctx.moveTo(rec.x - 42, rec.pedestalY + 6);
+    ctx.lineTo(rec.x - 28, rec.y + 34);
+    ctx.lineTo(rec.x + 28, rec.y + 34);
+    ctx.lineTo(rec.x + 42, rec.pedestalY + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(218, 168, 86, 0.42)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Pedestal brass strut ribs
+    ctx.strokeStyle = '#9c6e30';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(rec.x - 18, rec.y + 34);
+    ctx.lineTo(rec.x - 26, rec.pedestalY + 4);
+    ctx.moveTo(rec.x + 18, rec.y + 34);
+    ctx.lineTo(rec.x + 26, rec.pedestalY + 4);
+    ctx.stroke();
+
+    ctx.translate(rec.x, rec.y);
+
+    // Broad ambient bioluminescent aura as receiver charges
+    const auraR = 64 + charge * 78 + (energized ? Math.sin(t * 6) * 8 : 0);
+    const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
+    aura.addColorStop(0, energized ? 'rgba(66, 255, 214, ' + (0.35 + charge * 0.3) + ')' : 'rgba(222, 166, 78, 0.14)');
+    aura.addColorStop(0.5, 'rgba(46, 242, 194, ' + (charge * 0.2) + ')');
+    aura.addColorStop(1, 'rgba(10, 60, 70, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating outer brass aperture petals
+    ctx.save();
+    ctx.rotate(rec.petalAngle);
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.fillStyle = '#3b2b1a';
+      ctx.strokeStyle = energized ? '#ffe09c' : '#b88236';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(31, -6);
+      ctx.lineTo(44 + charge * 4, -9);
+      ctx.lineTo(47 + charge * 4, 0);
+      ctx.lineTo(44 + charge * 4, 9);
+      ctx.lineTo(31, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Diegetic circular charge meter ring
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (charge > 0.005) {
+      ctx.strokeStyle = charge >= 0.99 ? '#2ef2c2' : '#ffd878';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = charge >= 0.99 ? '#2ef2c2' : '#ffd878';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // Main riveted brass housing bezel
+    const rimGrad = ctx.createLinearGradient(-34, -34, 34, 34);
+    rimGrad.addColorStop(0, '#f2c777');
+    rimGrad.addColorStop(0.5, '#9d6b28');
+    rimGrad.addColorStop(1, '#4f3314');
+    ctx.fillStyle = rimGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark recessed condenser well
+    ctx.fillStyle = '#071b28';
+    ctx.beginPath();
+    ctx.arc(0, 0, 29, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Solar prism dome core
+    const coreGrad = ctx.createRadialGradient(-7, -7, 3, 0, 0, 28);
+    if (charge > 0.05 || energized) {
+      coreGrad.addColorStop(0, '#fafff6');
+      coreGrad.addColorStop(0.35, '#86ffdf');
+      coreGrad.addColorStop(0.75, '#1ca49e');
+      coreGrad.addColorStop(1, '#083a46');
+    } else {
+      coreGrad.addColorStop(0, '#b6dce8');
+      coreGrad.addColorStop(0.42, '#2d6882');
+      coreGrad.addColorStop(1, '#082030');
+    }
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Internal hexagonal collector lattice
+    ctx.strokeStyle = energized ? 'rgba(255, 255, 240, 0.55)' : 'rgba(130, 210, 232, 0.25)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + t * 0.25;
+      const hx = Math.cos(a) * 14;
+      const hy = Math.sin(a) * 14;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Specular glass highlight arc
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-2, -2, 19, -Math.PI * 0.85, -Math.PI * 0.42);
+    ctx.stroke();
+
+    // Receiver label underneath pedestal
+    ctx.font = '700 10px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = energized ? '#7cfce0' : '#f2c777';
+    ctx.fillText('SOLAR RECEIVER', 0, 82);
+
+    ctx.restore();
+  }
+
+  function drawCatoptricRig(ctx, state) {
+    const rig = state.rig;
+    const isSelected = state.selectedId === 'rig';
+    const bob = Math.sin(rig.bobPhase) * 2.5;
+    const rx = rig.x;
+    const ry = rig.y + bob;
+
+    ctx.save();
+
+    // Soft glowing fiber-optic umbilical drifting upward toward the sunlit canyon opening
+    ctx.strokeStyle = 'rgba(242, 206, 128, 0.26)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(rx - 8, ry - 26);
+    ctx.bezierCurveTo(
+      rx - 32, ry - 150,
+      rx + 28 + Math.sin(state.time * 0.9) * 16, ry - 290,
+      rx + 18, -80
+    );
+    ctx.stroke();
+
+    ctx.translate(rx, ry);
+    ctx.rotate(rig.tilt);
+
+    // Selection halo ring
+    if (isSelected) {
+      ctx.strokeStyle = 'rgba(124, 244, 255, 0.28)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Dual lateral ballast tanks (upper and lower brass pods)
+    ctx.fillStyle = '#7e5624';
+    ctx.strokeStyle = '#f2c777';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-24, 14, 48, 12, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rear stabilizing skeg & thruster shroud
+    ctx.fillStyle = '#2d3a46';
+    ctx.strokeStyle = '#c88e3e';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-36, -12, 16, 22, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle thruster glow when moving
+    const thrustMag = Math.hypot(rig.thrustDirX, rig.thrustDirY);
+    if (thrustMag > 0.1) {
+      const tg = ctx.createRadialGradient(-38, -1, 1, -46, -1, 20);
+      tg.addColorStop(0, 'rgba(148, 244, 255, 0.72)');
+      tg.addColorStop(1, 'rgba(40, 180, 220, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(-44, -1, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Main spherical riveted brass diving-bell hull
+    const hullGrad = ctx.createRadialGradient(-9, -10, 4, 0, 0, 28);
+    hullGrad.addColorStop(0, '#f4cf84');
+    hullGrad.addColorStop(0.42, '#c58735');
+    hullGrad.addColorStop(0.82, '#6f461b');
+    hullGrad.addColorStop(1, '#3a220c');
+    ctx.fillStyle = hullGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2e1d0d';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Equatorial brass seam band & rivets
+    ctx.strokeStyle = 'rgba(255, 226, 156, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-25, 0);
+    ctx.lineTo(25, 0);
+    ctx.stroke();
+
+    // Glowing cyan cockpit pressure dome
+    const glassGrad = ctx.createRadialGradient(-4, -10, 2, 0, -4, 15);
+    glassGrad.addColorStop(0, '#d8fbff');
+    glassGrad.addColorStop(0.55, '#59d2e8');
+    glassGrad.addColorStop(1, '#12465c');
+    ctx.fillStyle = glassGrad;
+    ctx.beginPath();
+    ctx.arc(0, -4, 13.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f2c777';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Rotating Catoptric optical emitter turret (un-tilted so beam angle is exact!)
+    ctx.rotate(-rig.tilt);
+    ctx.translate(0, -4 - bob);
+    ctx.rotate(rig.aimAngle);
+
+    // Barrel collar
+    ctx.fillStyle = '#402c18';
+    ctx.strokeStyle = '#f2c777';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(14, -10, 20, 20, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Focusing aperture ring & glowing solar lens
+    ctx.fillStyle = '#d19842';
+    ctx.fillRect(30, -12, 7, 24);
+    ctx.fillStyle = '#fff5cf';
+    ctx.shadowColor = '#ffd878';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.ellipse(36, 0, 3.8, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+
+    // Small RIG badge beneath diving bell
+    ctx.save();
+    ctx.font = '700 10px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isSelected ? '#9cf8ff' : '#f2c777';
+    ctx.fillText('CATOPTRIC RIG', rx, ry + 42);
+    ctx.restore();
+  }
+
+  function drawSonarPulses(ctx, pulses) {
+    ctx.save();
+    for (let i = 0; i < pulses.length; i++) {
+      const p = pulses[i];
+      ctx.strokeStyle = 'rgba(104, 242, 232, ' + p.alpha + ')';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMarineParticles(ctx, state) {
+    const beamSegs = state.beam ? state.beam.segments : [];
+
+    // Drifting marine snow — glows brightly when drifting inside the solar beam!
+    ctx.save();
+    for (let i = 0; i < state.marineSnow.length; i++) {
+      const m = state.marineSnow[i];
+      let litBoost = 0;
+      for (let s = 0; s < beamSegs.length; s++) {
+        const seg = beamSegs[s];
+        const cp = G.closestPointOnSegment(m.x, m.y, seg.x1, seg.y1, seg.x2, seg.y2);
+        if (cp.dist < 34) {
+          litBoost = Math.max(litBoost, (1 - cp.dist / 34) * 0.9);
+        }
+      }
+
+      const twinkle = 0.72 + 0.28 * Math.sin(state.time * 2.4 + m.twinkle);
+      if (litBoost > 0.05) {
+        ctx.fillStyle = 'rgba(255, 246, 198, ' + Math.min(1, m.alpha + litBoost) + ')';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r + litBoost * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (m.biolum) {
+        ctx.fillStyle = 'rgba(84, 245, 224, ' + (m.alpha * twinkle) + ')';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(182, 224, 238, ' + (m.alpha * twinkle) + ')';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Rising trench bubbles
+    for (let i = 0; i < state.bubbles.length; i++) {
+      const b = state.bubbles[i];
+      ctx.strokeStyle = 'rgba(176, 232, 248, ' + b.alpha + ')';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(220, 248, 255, ' + (b.alpha * 0.7) + ')';
+      ctx.beginPath();
+      ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rig thruster bubbles
+    for (let i = 0; i < state.thrusterBubbles.length; i++) {
+      const tb = state.thrusterBubbles[i];
+      ctx.strokeStyle = 'rgba(196, 244, 255, ' + tb.alpha + ')';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(tb.x, tb.y, tb.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawVignette(ctx, viewW, viewH) {
+    const cx = viewW * 0.5;
+    const cy = viewH * 0.5;
+    const outerR = Math.hypot(cx, cy) * 1.05;
+    const v = ctx.createRadialGradient(cx, cy, outerR * 0.42, cx, cy, outerR);
+    v.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    v.addColorStop(1, 'rgba(1, 5, 12, 0.58)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+
+  function computeViewportTransform(viewW, viewH) {
+    // Fit the logical 1280×720 stage cleanly while abyssal backdrop bleeds edge-to-edge
+    const scale = Math.min(viewW / W, viewH / H);
+    const offsetX = (viewW - W * scale) * 0.5;
+    const offsetY = (viewH - H * scale) * 0.5;
+    return { scale, offsetX, offsetY };
+  }
+
+  function renderScene(ctx, state, viewW, viewH) {
+    const xform = computeViewportTransform(viewW, viewH);
+
+    ctx.save();
+    ctx.translate(xform.offsetX, xform.offsetY);
+    ctx.scale(xform.scale, xform.scale);
+
+    // 1. Deep ocean background & surface caustic god-rays
+    drawAbyssBackdrop(ctx, state.time);
+
+    // 2. Distant parallax canyon silhouettes
+    drawParallaxRidges(ctx, state.parallax);
+
+    // 3. Majestic Nautilus submarine in the abyssal midground
+    drawNautilusSubmarine(ctx, state);
+
+    // 4. Hydrothermal vents & rising mineral plumes
+    drawVentsAndPlumes(ctx, state);
+
+    // 5. Swaying deep-sea kelp fronds
+    drawKelp(ctx, state.kelp, state.time);
+
+    // 6. Stabilizing anchor cables for reflectors
+    drawReflectorTethers(ctx, state);
+
+    // 7. Solid basalt trench walls, floor ridge & glowing power conduit
+    drawTrenchRocks(ctx, state);
+
+    // 8. Expanding sonar ping waves
+    drawSonarPulses(ctx, state.sonarPulses);
+
+    // 9. Exact ray-traced volumetric solar beam & bounce flares
+    drawSolarBeams(ctx, state);
+
+    // 10. Solar receiver pedestal & animated collector dome
+    drawSolarReceiver(ctx, state);
+
+    // 11. Both brass-framed catoptric reflectors
+    for (let i = 0; i < state.reflectors.length; i++) {
+      drawReflector(ctx, state, state.reflectors[i]);
+    }
+
+    // 12. Player-controlled Catoptric Rig
+    drawCatoptricRig(ctx, state);
+
+    // 13. Marine snow (illuminated inside beams!) & rising bubbles
+    drawMarineParticles(ctx, state);
+
+    ctx.restore();
+
+    // Soft cinema vignette in screen space
+    drawVignette(ctx, viewW, viewH);
+
+    return xform;
+  }
+
+  N.renderScene = renderScene;
+  N.computeViewportTransform = computeViewportTransform;
+})(window);

@@ -1,0 +1,293 @@
+:root {
+  --abyss-deep: #020812;
+  --abyss-panel: rgba(5, 19, 34, 0.72);
+  --brass-bright: #f2c777;
+  --brass-mid: #c58b3a;
+  --brass-dim: rgba(197, 139, 58, 0.34);
+  --prism-cyan: #7cf4ff;
+  --biolum-teal: #2ef2c2;
+  --text-main: #e9f3f8;
+  --text-muted: rgba(203, 226, 238, 0.68);
+  --font-display: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--abyss-deep);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Brass & glass diegetic overlays */
+.hud-plate {
+  position: fixed;
+  top: 16px;
+  pointer-events: none;
+  background: linear-gradient(155deg, rgba(8, 28, 48, 0.78), rgba(3, 12, 24, 0.72));
+  border: 1px solid var(--brass-dim);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(242, 199, 119, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 10px;
+}
+
+.hud-title {
+  left: 18px;
+  padding: 10px 16px 11px;
+}
+
+.hud-title .eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: var(--brass-bright);
+  opacity: 0.85;
+  margin-bottom: 2px;
+}
+
+.hud-title h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #f4f7f9;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.hud-telemetry {
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 15px;
+}
+
+.metric {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.metric-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+.metric-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  min-width: 18px;
+  text-align: right;
+}
+
+.metric-value.badge {
+  min-width: 34px;
+  text-align: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--prism-cyan);
+  background: rgba(124, 244, 255, 0.1);
+  border: 1px solid rgba(124, 244, 255, 0.28);
+}
+
+.metric-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(242, 199, 119, 0.2);
+}
+
+.charge-track {
+  width: 82px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(242, 199, 119, 0.22);
+  overflow: hidden;
+}
+
+.charge-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e5a943, #ffe999, #2ef2c2);
+  box-shadow: 0 0 10px rgba(46, 242, 194, 0.55);
+  transition: width 100ms linear;
+}
+
+/* Status banner */
+.status-banner {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(5, 32, 34, 0.82);
+  border: 1px solid rgba(46, 242, 194, 0.48);
+  box-shadow: 0 0 24px rgba(46, 242, 194, 0.24);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--biolum-teal);
+  transition: opacity 280ms ease, transform 280ms ease;
+}
+
+.status-banner.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--biolum-teal);
+  box-shadow: 0 0 10px var(--biolum-teal);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(0.85); opacity: 0.7; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+/* Bottom bar */
+.hud-bar {
+  position: fixed;
+  left: 18px;
+  right: 18px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.controls-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  background: var(--abyss-panel);
+  border: 1px solid rgba(242, 199, 119, 0.2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.controls-legend kbd {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--brass-bright);
+  background: rgba(242, 199, 119, 0.1);
+  border: 1px solid rgba(242, 199, 119, 0.28);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.hud-actions button {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-main);
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(16, 42, 66, 0.85), rgba(7, 22, 38, 0.88));
+  border: 1px solid rgba(242, 199, 119, 0.32);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: border-color 160ms ease, background 160ms ease, transform 120ms ease;
+}
+
+.hud-actions button:hover {
+  border-color: var(--brass-bright);
+  background: linear-gradient(180deg, rgba(28, 62, 92, 0.92), rgba(10, 29, 49, 0.92));
+}
+
+.hud-actions button:active {
+  transform: translateY(1px);
+}
+
+.hud-actions button[aria-pressed="true"] {
+  border-color: var(--biolum-teal);
+  color: var(--biolum-teal);
+}
+
+@media (max-width: 920px) {
+  .controls-legend {
+    display: none;
+  }
+  .hud-bar {
+    justify-content: flex-end;
+  }
+  .charge-track {
+    width: 56px;
+  }
+  .hud-telemetry {
+    gap: 10px;
+    padding: 8px 11px;
+  }
+  .hud-title {
+    padding: 8px 12px;
+  }
+  .hud-title h1 {
+    font-size: 16px;
+  }
+}
