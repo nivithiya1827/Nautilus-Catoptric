@@ -201,7 +201,7 @@
     const receiverHits = {};
     let totalDistance = 0;
     let bounceCount = 0;
-    let maxSegments = 16;
+    let maxSegments = 24;
     let blockedByObstacle = false;
 
     const WATER_ABSORPTION = 0.00032; // Slightly gentler for expanded 1600×900 trench

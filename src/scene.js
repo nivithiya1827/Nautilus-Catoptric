@@ -32,6 +32,81 @@
       { x: 1152, y: 95 }
     ];
 
+    if (levelId === 5) {
+      // Level 5: "The Abyssal Labyrinth" — Deeper 1760×980 trench with narrow basalt
+      // corridors, dividing rock spires, 5 reflectors, and 3 separated Solar Receivers!
+      const lWall = [
+        { x: -200, y: -160 },
+        { x: 138, y: -160 },
+        { x: 112, y: 120 },
+        { x: 88, y: 310 },
+        { x: 108, y: 500 },
+        { x: 82, y: 690 },
+        { x: 122, y: 845 },
+        { x: -200, y: 900 }
+      ];
+      const rWall = [
+        { x: 1645, y: -160 },
+        { x: 1960, y: -160 },
+        { x: 1960, y: 900 },
+        { x: 1625, y: 855 },
+        { x: 1660, y: 710 },
+        { x: 1685, y: 540 },
+        { x: 1665, y: 365 },
+        { x: 1688, y: 190 },
+        { x: 1650, y: 20 }
+      ];
+      const fRidge = [
+        { x: -200, y: 1140 },
+        { x: -200, y: 850 },
+        { x: 115, y: 830 },
+        { x: 350, y: 840 },
+        { x: 545, y: 848 },
+        { x: 750, y: 842 },
+        { x: 865, y: 615 },
+        { x: 945, y: 575 },
+        { x: 1015, y: 836 },
+        { x: 1140, y: 846 },
+        { x: 1280, y: 838 },
+        { x: 1335, y: 620 },
+        { x: 1410, y: 618 },
+        { x: 1455, y: 834 },
+        { x: 1555, y: 825 },
+        { x: 1665, y: 848 },
+        { x: 1960, y: 890 },
+        { x: 1960, y: 1140 }
+      ];
+      // Narrow basalt baffles framing the upper optical corridor (y ≈ 260 stays clear!)
+      const upperSpireA = [
+        { x: 500, y: -160 },
+        { x: 590, y: -160 },
+        { x: 572, y: 130 },
+        { x: 542, y: 175 },
+        { x: 512, y: 128 }
+      ];
+      const upperSpireB = [
+        { x: 905, y: -160 },
+        { x: 995, y: -160 },
+        { x: 978, y: 135 },
+        { x: 948, y: 178 },
+        { x: 918, y: 135 }
+      ];
+      const leftLedge = [
+        { x: 300, y: 495 },
+        { x: 475, y: 495 },
+        { x: 455, y: 548 },
+        { x: 326, y: 552 }
+      ];
+
+      return {
+        leftWall: lWall,
+        rightWall: rWall,
+        floorRidge: fRidge,
+        extraPolys: [upperSpireA, upperSpireB, leftLedge],
+        platforms: [leftLedge]
+      };
+    }
+
     if (levelId === 3 || levelId === 4) {
       // Level 3 & Level 4: Expanded 1600×900 multi-platform abyssal trench
       // featuring 3 reflectors (R2 is a dichroic 50/50 beam-splitter!) and 2 solar receivers!
@@ -192,7 +267,17 @@
   }
 
   function buildKelpStrands(levelId) {
-    const anchors = levelId >= 3
+    const anchors = levelId === 5
+      ? [
+          { x: 165, y: 832, h: 124, count: 6 },
+          { x: 365, y: 842, h: 98, count: 5 },
+          { x: 645, y: 844, h: 110, count: 6 },
+          { x: 1030, y: 836, h: 106, count: 6 },
+          { x: 1255, y: 838, h: 92, count: 5 },
+          { x: 1475, y: 832, h: 104, count: 6 },
+          { x: 1620, y: 842, h: 118, count: 6 }
+        ]
+      : levelId >= 3
       ? [
           { x: 176, y: 730, h: 112, count: 6 },
           { x: 214, y: 732, h: 80, count: 5 },
@@ -257,6 +342,21 @@
   }
 
   function createConduitPath(levelId) {
+    if (levelId === 5) {
+      return [
+        { x: 1545, y: 820 },
+        { x: 1455, y: 834 },
+        { x: 1410, y: 618 },
+        { x: 1335, y: 620 },
+        { x: 1280, y: 838 },
+        { x: 1140, y: 846 },
+        { x: 1015, y: 836 },
+        { x: 945, y: 575 },
+        { x: 865, y: 615 },
+        { x: 750, y: 842 },
+        { x: 545, y: 848 }
+      ];
+    }
     if (levelId >= 3) {
       return [
         { x: 1326, y: 720 },
@@ -377,6 +477,27 @@
         'Activate all 3: <strong>S1</strong>, <strong>S2</strong> &amp; <strong>S3</strong>',
         'Lock &ge; <strong>35%</strong> battery reserve'
       ]
+    },
+    5: {
+      id: 5,
+      title: 'The Abyssal Labyrinth',
+      eyebrow: 'LEVEL 5 · 8,120 M',
+      difficulty: 'ABYSSAL',
+      minBatteryPct: 30,
+      worldW: 1760,
+      worldH: 980,
+      baseScore: 4500,
+      parTime: 78,
+      energyTarget: 3600,
+      requiredReflectors: 5,
+      minFlux: 0.22,
+      strategicBattery: true,
+      driftCurrent: 28,
+      objectives: [
+        'Link all 5 mirrors (<strong>R1&ndash;R5</strong>)',
+        'Power all 3 separated receivers',
+        'Lock &ge; <strong>30%</strong> battery reserve'
+      ]
     }
   };
 
@@ -385,6 +506,7 @@
     { id: 'arch_navigator', icon: '\u2693', title: 'Arch Navigator', desc: 'Complete Level 2 & unlock Level 3' },
     { id: 'twin_master', icon: '\u2600', title: 'Twin Basins Master', desc: 'Energize both receivers in Level 3' },
     { id: 'hadal_trinity', icon: '\u2726', title: 'Hadal Trinity', desc: 'Activate all 3 Solar Receivers in Level 4' },
+    { id: 'labyrinth_legend', icon: '\uD83D\uDC51', title: 'Labyrinth Legend', desc: 'Conquer Level 5 with 5 reflectors & 3 receivers' },
     { id: 'energy_saver', icon: '\u26A1', title: 'Energy Saver', desc: 'Finish any level with \u2265 75% battery reserve' },
     { id: 'speed_diver', icon: '\u23F1', title: 'Speed Diver', desc: 'Finish any level under par time' }
   ];
@@ -406,6 +528,51 @@
   }
 
   function createDefaultEntities(levelId) {
+    if (levelId === 5) {
+      // Level 5: "The Abyssal Labyrinth" — 5 Reflectors + 3 Separated Solar Receivers!
+      // Rig -> R1 -> R2 SPLIT -> (R3 -> S1) AND (R4 SPLIT -> (S2) AND (R5 -> S3))
+      const rigPos = { x: 175, y: 690 };
+      const r1Pos = { x: 375, y: 260 };
+      const r2Pos = { x: 725, y: 260 };
+      const r3Pos = { x: 725, y: 580 };
+      const r4Pos = { x: 1160, y: 260 };
+      const r5Pos = { x: 1485, y: 260 };
+      const s1Pos = { x: 545, y: 775 };
+      const s2Pos = { x: 1140, y: 770 };
+      const s3Pos = { x: 1545, y: 745 };
+
+      const aimToR1 = Math.atan2(r1Pos.y - (rigPos.y - 4), r1Pos.x - rigPos.x);
+      const idealR1 = G.idealMirrorAngle({ x: rigPos.x, y: rigPos.y - 4 }, r1Pos, r2Pos);
+      const idealR2 = G.idealMirrorAngle(r1Pos, r2Pos, r3Pos);
+      const idealR3 = G.idealMirrorAngle(r2Pos, r3Pos, s1Pos);
+      const idealR4 = G.idealMirrorAngle(r2Pos, r4Pos, s2Pos);
+      const idealR5 = G.idealMirrorAngle(r4Pos, r5Pos, s3Pos);
+
+      const receivers = [
+        { id: 'S1', label: 'BASIN S1', x: s1Pos.x, y: s1Pos.y, hitRadius: 34, charge: 0, receiving: false, completed: false, petalAngle: 0, glowPulse: 0, pedestalY: 848, wallMount: false, wallMountX: 0 },
+        { id: 'S2', label: 'BASIN S2', x: s2Pos.x, y: s2Pos.y, hitRadius: 34, charge: 0, receiving: false, completed: false, petalAngle: 1.0, glowPulse: 0, pedestalY: 846, wallMount: false, wallMountX: 0 },
+        { id: 'S3', label: 'BASIN S3', x: s3Pos.x, y: s3Pos.y, hitRadius: 34, charge: 0, receiving: false, completed: false, petalAngle: 2.0, glowPulse: 0, pedestalY: 825, wallMount: false, wallMountX: 0 }
+      ];
+
+      return {
+        rig: { x: rigPos.x, y: rigPos.y, vx: 0, vy: 0, radius: 28, aimAngle: aimToR1, targetAimAngle: aimToR1, angVel: 0, tilt: 0, thrustDirX: 0, thrustDirY: 0, bobPhase: 0, propPhase: 0 },
+        reflectors: [
+          { id: 'R1', label: 'R1', x: r1Pos.x, y: r1Pos.y, targetX: r1Pos.x, targetY: r1Pos.y, vx: 0, vy: 0, angle: idealR1 - 0.08, targetAngle: idealR1 - 0.08, angVel: 0, halfLength: 56, handleDist: 72, splitter: false, hitGlow: 0, hitPoint: null, anchorX: 388, anchorY: 495, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R2', label: 'R2', x: r2Pos.x, y: r2Pos.y, targetX: r2Pos.x, targetY: r2Pos.y, vx: 0, vy: 0, angle: idealR2 + 0.12, targetAngle: idealR2 + 0.12, angVel: 0, halfLength: 58, handleDist: 74, splitter: true, hitGlow: 0, hitPoint: null, anchorX: 725, anchorY: 842, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R3', label: 'R3', x: r3Pos.x, y: r3Pos.y, targetX: r3Pos.x, targetY: r3Pos.y, vx: 0, vy: 0, angle: idealR3 - 0.14, targetAngle: idealR3 - 0.14, angVel: 0, halfLength: 56, handleDist: 72, splitter: false, hitGlow: 0, hitPoint: null, anchorX: 725, anchorY: 842, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R4', label: 'R4', x: r4Pos.x, y: r4Pos.y, targetX: r4Pos.x, targetY: r4Pos.y, vx: 0, vy: 0, angle: idealR4 + 0.12, targetAngle: idealR4 + 0.12, angVel: 0, halfLength: 58, handleDist: 74, splitter: true, hitGlow: 0, hitPoint: null, anchorX: 1140, anchorY: 846, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R5', label: 'R5', x: r5Pos.x, y: r5Pos.y, targetX: r5Pos.x, targetY: r5Pos.y, vx: 0, vy: 0, angle: idealR5 - 0.15, targetAngle: idealR5 - 0.15, angVel: 0, halfLength: 56, handleDist: 72, splitter: false, hitGlow: 0, hitPoint: null, anchorX: 1485, anchorY: 834, thrustDirX: 0, thrustDirY: 0 }
+        ],
+        receiver: receivers[0],
+        receivers,
+        reflectorPads: [
+          { x: 388, y: 495, label: 'P1' },
+          { x: 910, y: 575, label: 'P2' },
+          { x: 1372, y: 618, label: 'P3' }
+        ]
+      };
+    }
+
     if (levelId === 4) {
       // Level 4: "The Hadal Trinity" — 3 interconnected reflectors (R2 & R3 are BOTH dichroic splitters!)
       // powering 3 Solar Receivers simultaneously (S1, S2 & wall-mounted S3)!
@@ -803,6 +970,13 @@
   }
 
   function createDepthZones(levelId) {
+    if (levelId === 5) {
+      return [
+        { id: 'DZ1', axis: 'x', x: 560, basePos: 560, sweepAmp: 120, sweepSpeed: 0.42, width: 132, phase: 0.0, cycleDur: 11.8, warnStart: 3.8, activeStart: 6.4, recedeStart: 10.2, drainRate: 30, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE I' },
+        { id: 'DZ2', axis: 'x', x: 980, basePos: 980, sweepAmp: 135, sweepSpeed: 0.46, width: 136, phase: 4.0, cycleDur: 11.8, warnStart: 3.8, activeStart: 6.4, recedeStart: 10.2, drainRate: 30, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE II' },
+        { id: 'DZ3', axis: 'x', x: 1360, basePos: 1360, sweepAmp: 120, sweepSpeed: 0.50, width: 132, phase: 8.0, cycleDur: 11.8, warnStart: 3.8, activeStart: 6.4, recedeStart: 10.2, drainRate: 30, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE III' }
+      ];
+    }
     // Level 4: Harder environmental pressure — 2 rapid vertical fronts + 1 rising horizontal surge
     if (levelId === 4) {
       return [
@@ -974,6 +1148,13 @@
   }
 
   function createMovingObstacles(levelId) {
+    if (levelId === 5) {
+      return [
+        { id: 'OB1', label: 'SHUTTER A', x: 546, y: 315, baseX: 546, baseY: 315, w: 26, h: 86, ampX: 0, ampY: 112, speed: 0.58, phase: 0.0, blocking: false },
+        { id: 'OB2', label: 'SHUTTER B', x: 948, y: 315, baseX: 948, baseY: 315, w: 26, h: 86, ampX: 0, ampY: 112, speed: 0.64, phase: 2.1, blocking: false },
+        { id: 'OB3', label: 'SHUTTER C', x: 1325, y: 310, baseX: 1325, baseY: 310, w: 26, h: 84, ampX: 0, ampY: 104, speed: 0.68, phase: 4.1, blocking: false }
+      ];
+    }
     if (levelId === 4) {
       return [
         { id: 'OB1', label: 'SHUTTER A', x: 635, y: 270, baseX: 635, baseY: 270, w: 26, h: 90, ampX: 0, ampY: 114, speed: 0.62, phase: 0.0, blocking: false },
@@ -1113,7 +1294,7 @@
   function loadMaxUnlockedLevel() {
     try {
       const saved = parseInt(global.localStorage.getItem('nautilus_catoptric_progress_v1') || '1', 10);
-      return saved >= 4 ? 4 : saved >= 3 ? 3 : saved >= 2 ? 2 : 1;
+      return saved >= 5 ? 5 : saved >= 4 ? 4 : saved >= 3 ? 3 : saved >= 2 ? 2 : 1;
     } catch (err) {
       return 1;
     }
@@ -1126,7 +1307,7 @@
   }
 
   function createInitialState(levelId) {
-    const activeLevel = levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const activeLevel = levelId === 5 ? 5 : levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
     const def = LEVELS[activeLevel] || LEVELS[1];
     const trench = buildTrenchGeometry(activeLevel);
     const entities = createDefaultEntities(activeLevel);
@@ -1209,7 +1390,7 @@
   }
 
   function loadLevel(state, levelId) {
-    const nextId = levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
+    const nextId = levelId === 5 ? 5 : levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
     const def = LEVELS[nextId] || LEVELS[1];
     const trench = buildTrenchGeometry(nextId);
     const fresh = createDefaultEntities(nextId);
@@ -1277,17 +1458,29 @@
     const r1 = state.reflectors[0];
     const r2 = state.reflectors[1];
     const r3 = state.reflectors[2];
+    const r4 = state.reflectors[3];
+    const r5 = state.reflectors[4];
     const rec1 = state.receivers[0];
     const rec2 = state.receivers[1];
+    const rec3 = state.receivers[2];
     const emitter = G.getEmitterOrigin(state.rig);
 
-    r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
-    r2.targetAngle = G.idealMirrorAngle(r1, r2, rec1);
-    r1.angVel = 0;
-    r2.angVel = 0;
-    if (r3 && rec2) {
-      r3.targetAngle = G.idealMirrorAngle(r2, r3, rec2);
-      r3.angVel = 0;
+    if (state.levelId === 5 && r4 && r5 && rec3) {
+      r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
+      r2.targetAngle = G.idealMirrorAngle(r1, r2, r3);
+      r3.targetAngle = G.idealMirrorAngle(r2, r3, rec1);
+      r4.targetAngle = G.idealMirrorAngle(r2, r4, rec2);
+      r5.targetAngle = G.idealMirrorAngle(r4, r5, rec3);
+      r1.angVel = r2.angVel = r3.angVel = r4.angVel = r5.angVel = 0;
+    } else {
+      r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
+      r2.targetAngle = G.idealMirrorAngle(r1, r2, rec1);
+      r1.angVel = 0;
+      r2.angVel = 0;
+      if (r3 && rec2) {
+        r3.targetAngle = G.idealMirrorAngle(r2, r3, rec2);
+        r3.angVel = 0;
+      }
     }
     state.rig.angVel = 0;
     state.rig.targetAimAngle = Math.atan2(r1.y - (state.rig.y - 4), r1.x - state.rig.x);

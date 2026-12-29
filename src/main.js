@@ -15,6 +15,7 @@
   const btnLvl2 = document.getElementById('btn-lvl-2');
   const btnLvl3 = document.getElementById('btn-lvl-3');
   const btnLvl4 = document.getElementById('btn-lvl-4');
+  const btnLvl5 = document.getElementById('btn-lvl-5');
   const hudBounces = document.getElementById('hud-bounces');
   const hudCharge = document.getElementById('hud-charge');
   const hudChargeBar = document.getElementById('hud-charge-bar');
@@ -533,6 +534,10 @@
       state.selectedId = 'R2';
     } else if (code === 'Digit3' && state.reflectors.length >= 3) {
       state.selectedId = 'R3';
+    } else if (code === 'Digit4' && state.reflectors.length >= 4) {
+      state.selectedId = 'R4';
+    } else if (code === 'Digit5' && state.reflectors.length >= 5) {
+      state.selectedId = 'R5';
     } else if (code === 'Digit0' || code === 'Escape') {
       state.selectedId = 'rig';
     } else if (code === 'Tab') {
@@ -565,7 +570,7 @@
     if (!dockPodsEl) return;
     dockPodsEl.innerHTML = '';
     dockRefs = [];
-    const keyLabels = { R1: 'Q/E', R2: 'Z/C', R3: '[/]' };
+    const keyLabels = { R1: 'Q/E', R2: 'Z/C', R3: '[/]', R4: 'U/O', R5: 'J/L' };
 
     state.reflectors.forEach(function (refl) {
       const pod = document.createElement('div');
@@ -711,6 +716,7 @@
     const l2Unlocked = state.maxUnlockedLevel >= 2;
     const l3Unlocked = state.maxUnlockedLevel >= 3;
     const l4Unlocked = state.maxUnlockedLevel >= 4;
+    const l5Unlocked = state.maxUnlockedLevel >= 5;
     if (btnLvl1) {
       btnLvl1.classList.toggle('active', state.levelId === 1);
     }
@@ -740,6 +746,15 @@
       btnLvl4.title = l4Unlocked
         ? 'Level 4: The Hadal Trinity (3 Reflectors, 3 Receivers)'
         : 'Complete Level 3 to unlock Level 4';
+    }
+    if (btnLvl5) {
+      btnLvl5.classList.toggle('active', state.levelId === 5);
+      btnLvl5.classList.toggle('locked', !l5Unlocked);
+      btnLvl5.setAttribute('aria-disabled', l5Unlocked ? 'false' : 'true');
+      btnLvl5.textContent = l5Unlocked ? 'L5' : '\uD83D\uDD12 L5';
+      btnLvl5.title = l5Unlocked
+        ? 'Level 5: The Abyssal Labyrinth (5 Reflectors, 3 Receivers)'
+        : 'Complete Level 4 to unlock Level 5';
     }
   }
 
@@ -811,6 +826,18 @@
     });
   }
 
+  if (btnLvl5) {
+    btnLvl5.addEventListener('click', function () {
+      if (state.maxUnlockedLevel >= 5) {
+        switchLevel(5);
+      } else {
+        btnLvl5.classList.remove('shake');
+        void btnLvl5.offsetWidth;
+        btnLvl5.classList.add('shake');
+      }
+    });
+  }
+
   btnReset.addEventListener('click', function () {
     countUpShown = false;
     N.resetSceneEntities(state);
@@ -827,12 +854,8 @@
 
   if (btnNextLevel) {
     btnNextLevel.addEventListener('click', function () {
-      if (state.levelId === 1) {
-        switchLevel(2);
-      } else if (state.levelId === 2) {
-        switchLevel(3);
-      } else if (state.levelId === 3) {
-        switchLevel(4);
+      if (state.levelId < 5) {
+        switchLevel(state.levelId + 1);
       } else {
         switchLevel(1);
       }
@@ -1080,10 +1103,14 @@
     const r1 = state.reflectors[0];
     const r2 = state.reflectors[1];
     const r3 = state.reflectors[2];
+    const r4 = state.reflectors[3];
+    const r5 = state.reflectors[4];
 
     const r1Input = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
     const r2Input = (keys.KeyC ? 1 : 0) - (keys.KeyZ ? 1 : 0);
     const r3Input = (keys.BracketRight ? 1 : 0) - (keys.BracketLeft ? 1 : 0);
+    const r4Input = (keys.KeyO ? 1 : 0) - (keys.KeyU ? 1 : 0);
+    const r5Input = (keys.KeyL ? 1 : 0) - (keys.KeyJ ? 1 : 0);
 
     if (r1 && r1Input !== 0) {
       state.autoAlignActive = false;
@@ -1100,6 +1127,14 @@
       } else {
         rig.angVel += r3Input * rotAccel * dt;
       }
+    }
+    if (r4 && r4Input !== 0) {
+      state.autoAlignActive = false;
+      r4.angVel += r4Input * rotAccel * dt;
+    }
+    if (r5 && r5Input !== 0) {
+      state.autoAlignActive = false;
+      r5.angVel += r5Input * rotAccel * dt;
     }
 
     rig.angVel *= rotDamp;
@@ -1340,6 +1375,7 @@
       if (state.levelId === 2) grantAch('arch_navigator');
       if (state.levelId === 3) grantAch('twin_master');
       if (state.levelId === 4) grantAch('hadal_trinity');
+      if (state.levelId === 5) grantAch('labyrinth_legend');
       if (reservePct >= 75) grantAch('energy_saver');
       if (pz.solveTime <= def.parTime) grantAch('speed_diver');
       pz.newlyEarnedAchievements = newlyEarned;
@@ -1362,6 +1398,11 @@
         state.maxUnlockedLevel = 4;
         pz.justUnlockedLevel4 = true;
         N.saveMaxUnlockedLevel(4);
+        syncLevelChrome();
+      } else if (state.levelId === 4 && state.maxUnlockedLevel < 5) {
+        state.maxUnlockedLevel = 5;
+        pz.justUnlockedLevel5 = true;
+        N.saveMaxUnlockedLevel(5);
         syncLevelChrome();
       }
 
@@ -1625,10 +1666,31 @@
       const hitR1 = beam.reflectorsHit.has('R1');
       const hitR2 = beam.reflectorsHit.has('R2');
       const hitR3 = beam.reflectorsHit.has('R3');
+      const hitR4 = beam.reflectorsHit.has('R4');
+      const hitR5 = beam.reflectorsHit.has('R5');
       const hitS1 = Boolean(beam.receiverHits && beam.receiverHits.S1);
       const hitS2 = Boolean(beam.receiverHits && beam.receiverHits.S2);
       const hitS3 = Boolean(beam.receiverHits && beam.receiverHits.S3);
-      if (state.levelId === 4) {
+      if (state.levelId === 5) {
+        beamChainEl.innerHTML =
+          '<span class="chain-node lit">RIG</span>' +
+          '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR1 ? 'lit' : '') + '">R1</span>' +
+          '<span class="chain-arrow ' + (hitR2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR2 ? 'lit' : '') + '">R2\u229A</span>' +
+          '<span class="chain-arrow ' + (hitR3 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR3 ? 'lit' : '') + '">R3</span>' +
+          '<span class="chain-arrow ' + (hitS1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS1 ? 'lit' : '') + '">S1</span>' +
+          '<span class="chain-arrow ' + (hitR4 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node ' + (hitR4 ? 'lit' : '') + '">R4\u229A</span>' +
+          '<span class="chain-arrow ' + (hitS2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS2 ? 'lit' : '') + '">S2</span>' +
+          '<span class="chain-arrow ' + (hitR5 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node ' + (hitR5 ? 'lit' : '') + '">R5</span>' +
+          '<span class="chain-arrow ' + (hitS3 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS3 ? 'lit' : '') + '">S3</span>';
+      } else if (state.levelId === 4) {
         beamChainEl.innerHTML =
           '<span class="chain-node lit">RIG</span>' +
           '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
@@ -1673,7 +1735,14 @@
     const hasR2 = Boolean(beam && beam.reflectorsHit.has('R2'));
     const hasR3 = Boolean(beam && beam.reflectorsHit.has('R3'));
     const pz = state.puzzle;
-    if (state.levelId === 4) {
+    if (state.levelId === 5) {
+      const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
+      const hitS2 = Boolean(beam && beam.receiverHits && beam.receiverHits.S2);
+      const hitS3 = Boolean(beam && beam.receiverHits && beam.receiverHits.S3);
+      if (objR1) objR1.classList.toggle('done', (beam && beam.reflectorsHit.size >= 5) || pz.solved);
+      if (objR2) objR2.classList.toggle('done', (hitS1 && hitS2 && hitS3) || pz.solved);
+      if (objRec) objRec.classList.toggle('done', pz.solved);
+    } else if (state.levelId === 4) {
       const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
       const hitS2 = Boolean(beam && beam.receiverHits && beam.receiverHits.S2);
       const hitS3 = Boolean(beam && beam.receiverHits && beam.receiverHits.S3);
@@ -1708,14 +1777,16 @@
         if (pcTitle) pcTitle.textContent = def.title + ' Energized';
         if (pcSubtitle) {
           pcSubtitle.textContent =
-            state.levelId === 4
-              ? 'All 3 interconnected reflectors and all 3 solar receivers ignited!'
-              : state.levelId === 3
-                ? 'All 3 reflectors and both solar receivers restored across the trench!'
-                : 'Sunlight locked through all reflectors into the Solar Receiver.';
+            state.levelId === 5
+              ? 'All 5 reflectors and 3 abyssal receivers conquered!'
+              : state.levelId === 4
+                ? 'All 3 interconnected reflectors and all 3 solar receivers ignited!'
+                : state.levelId === 3
+                  ? 'All 3 reflectors and both solar receivers restored across the trench!'
+                  : 'Sunlight locked through all reflectors into the Solar Receiver.';
         }
         if (pcUnlock) {
-          pcUnlock.classList.toggle('visible', state.levelId < 4);
+          pcUnlock.classList.toggle('visible', state.levelId < 5);
           if (pcUnlockText) {
             if (state.levelId === 1) {
               pcUnlockText.textContent = pz.justUnlockedLevel2
@@ -1729,11 +1800,15 @@
               pcUnlockText.textContent = pz.justUnlockedLevel4
                 ? 'LEVEL 4 UNLOCKED: THE HADAL TRINITY'
                 : 'LEVEL 4 AVAILABLE: THE HADAL TRINITY';
+            } else if (state.levelId === 4) {
+              pcUnlockText.textContent = pz.justUnlockedLevel5
+                ? 'LEVEL 5 UNLOCKED: THE ABYSSAL LABYRINTH'
+                : 'LEVEL 5 AVAILABLE: THE ABYSSAL LABYRINTH';
             }
           }
         }
         if (btnNextLevel) {
-          btnNextLevel.textContent = state.levelId < 4 ? 'Next Level \u2192' : 'Play Level 1';
+          btnNextLevel.textContent = state.levelId < 5 ? 'Next Level \u2192' : 'Play Level 1';
         }
         if (pcReserve) {
           pcReserve.textContent = (pz.solvedReservePct !== undefined ? pz.solvedReservePct : Math.round((totalBattery() / 200) * 100)) + '%';

@@ -180,6 +180,12 @@ body {
   box-shadow: 0 0 12px rgba(212, 110, 255, 0.25);
 }
 
+.diff-badge.abyssal {
+  color: #ff6e8c;
+  background: rgba(255, 68, 108, 0.18);
+  box-shadow: 0 0 14px rgba(255, 68, 108, 0.34);
+}
+
 /* Compact beginner objective card */
 .hud-objectives {
   top: 86px;
@@ -1189,8 +1195,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 178px;
-  padding: 6px 10px 7px;
+  min-width: 152px;
+  padding: 5px 9px 6px;
   border-radius: 10px;
   background: linear-gradient(155deg, rgba(8, 28, 48, 0.84), rgba(3, 12, 24, 0.82));
   border: 1px solid rgba(242, 199, 119, 0.24);
