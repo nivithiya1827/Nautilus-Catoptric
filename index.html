@@ -103,6 +103,11 @@
         </div>
         <span class="dash-count" id="dash-count">3/3</span>
       </div>
+      <div id="survival-row" class="survival-row" hidden>
+        <span class="surv-label">SURVIVAL</span>
+        <strong id="surv-timer" class="surv-timer">0.0s</strong>
+        <span id="surv-drain" class="surv-drain">&minus;8.5/s</span>
+      </div>
       <div class="bat-hints">
         <span><kbd>F</kbd> Boost</span>
         <span><kbd>X</kbd> / <kbd>Ctrl</kbd> / <kbd>2&times;Move</kbd> Dash</span>
@@ -182,6 +187,23 @@
       </div>
     </section>
 
+    <!-- Survival Mode Failure / Blackout Overlay -->
+    <div id="survival-fail-backdrop" class="level-complete-backdrop" aria-hidden="true"></div>
+    <section id="survival-fail-modal" class="puzzle-complete survival-fail-modal" role="dialog" aria-modal="false" aria-labelledby="sf-title">
+      <div class="pc-badge sf-badge">POWER BLACKOUT</div>
+      <h2 id="sf-title">Signal Lost</h2>
+      <p class="pc-subtitle">Dual batteries drained under crushing abyssal pressure.</p>
+      <div class="pc-stats sf-stats">
+        <div><span>SURVIVED</span><strong id="sf-time">0.0s</strong></div>
+        <div><span>BEST</span><strong id="sf-best">0.0s</strong></div>
+        <div><span>LEVEL</span><strong id="sf-level">L1</strong></div>
+      </div>
+      <div class="pc-actions">
+        <button id="btn-sf-exit" class="btn-secondary" type="button">Exit Survival</button>
+        <button id="btn-sf-retry" class="btn-primary" type="button">Retry Challenge</button>
+      </div>
+    </section>
+
     <!-- Achievements Screen Modal -->
     <div id="achievements-backdrop" class="level-complete-backdrop" aria-hidden="true"></div>
     <section id="achievements-modal" class="achievements-modal" role="dialog" aria-modal="false" aria-labelledby="ach-title">
@@ -221,6 +243,7 @@
         <span><kbd>Space</kbd> Sonar</span>
       </div>
       <div class="hud-actions">
+        <button id="btn-survival" type="button" aria-pressed="false" title="Toggle Ultimate Survival Challenge">Survival: Off</button>
         <button id="btn-achievements" type="button" title="View Achievements">Trophies <span id="btn-ach-count">0/8</span></button>
         <button id="btn-align" type="button" title="Align reflectors to show a 2-bounce path">Align</button>
         <button id="btn-reset" type="button" title="Reset rig and reflectors (R)">Reset</button>

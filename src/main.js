@@ -72,6 +72,17 @@
   const batPctB = document.getElementById('bat-pct-b');
   const dashPipsEl = document.getElementById('dash-pips');
   const dashCountEl = document.getElementById('dash-count');
+  const survivalRowEl = document.getElementById('survival-row');
+  const survTimerEl = document.getElementById('surv-timer');
+  const survDrainEl = document.getElementById('surv-drain');
+  const sfBackdrop = document.getElementById('survival-fail-backdrop');
+  const sfModal = document.getElementById('survival-fail-modal');
+  const sfTime = document.getElementById('sf-time');
+  const sfBest = document.getElementById('sf-best');
+  const sfLevel = document.getElementById('sf-level');
+  const btnSfExit = document.getElementById('btn-sf-exit');
+  const btnSfRetry = document.getElementById('btn-sf-retry');
+  const btnSurvival = document.getElementById('btn-survival');
   const btnReplay = document.getElementById('btn-replay');
   const btnNextLevel = document.getElementById('btn-next-level');
   const btnAlign = document.getElementById('btn-align');
@@ -924,6 +935,39 @@
     });
   }
 
+  function syncSurvivalButton() {
+    if (!btnSurvival) return;
+    btnSurvival.setAttribute('aria-pressed', state.survivalMode ? 'true' : 'false');
+    btnSurvival.textContent = state.survivalMode ? 'Survival: On' : 'Survival: Off';
+    if (survivalRowEl) survivalRowEl.hidden = !state.survivalMode;
+  }
+
+  function setSurvivalMode(enabled) {
+    state.survivalMode = Boolean(enabled);
+    countUpShown = false;
+    N.resetSceneEntities(state);
+    syncLevelChrome();
+    syncSurvivalButton();
+  }
+
+  if (btnSurvival) {
+    btnSurvival.addEventListener('click', function () {
+      setSurvivalMode(!state.survivalMode);
+    });
+  }
+
+  if (btnSfRetry) {
+    btnSfRetry.addEventListener('click', function () {
+      setSurvivalMode(true);
+    });
+  }
+
+  if (btnSfExit) {
+    btnSfExit.addEventListener('click', function () {
+      setSurvivalMode(false);
+    });
+  }
+
   btnAudio.addEventListener('click', function () {
     audio.toggle();
     updateAudioButton();
@@ -954,6 +998,11 @@
   }
 
   function updateSimulation(dt) {
+    if (state.survivalFailed) {
+      // Freeze gameplay while blackout dialog is showing
+      return;
+    }
+
     state.time += dt;
 
     // Shift enables precision micro-control for movement and tilting
@@ -1011,6 +1060,31 @@
     if (bat.boosting) {
       consumeBattery((activeRefl ? 36 : 32) * dt);
       bat.recharging = false;
+    } else if (state.survivalMode && !state.puzzle.solved) {
+      // Rapid continuous dual-battery drain that escalates under abyssal survival pressure!
+      state.survivalTime += dt;
+      const baseDrain = Math.min(22, 8.5 + state.survivalTime * 0.25);
+      const beamCoord = state.beam ? (state.beam.coordinatedCount || 0) : 0;
+      const recHits = state.beam ? (state.beam.receiversHitCount || 0) : 0;
+      const solarSiphon = beamCoord * 4.5 + recHits * 8.0;
+      const netRate = solarSiphon - baseDrain;
+      state.survivalDrainRate = Math.max(0, -netRate);
+
+      if (netRate < 0) {
+        consumeBattery(-netRate * dt);
+        bat.recharging = false;
+      } else {
+        rechargeBattery(netRate * dt);
+        bat.recharging = true;
+      }
+
+      if (totalBattery() <= 0.1 && !state.survivalFailed) {
+        state.survivalFailed = true;
+        if (state.survivalTime > state.survivalBest) {
+          state.survivalBest = state.survivalTime;
+          N.saveBestSurvival(state.survivalBest);
+        }
+      }
     } else {
       bat.rechargeDelay = Math.max(0, bat.rechargeDelay - dt);
       if (bat.rechargeDelay <= 0 && totalBattery() < maxBatTotal) {
@@ -1227,10 +1301,11 @@
 
     // Update moving underwater ballast obstacles BEFORE ray-tracing so beam hits stay exact
     const obstacles = state.movingObstacles || [];
+    const obsSpeedMult = state.survivalMode ? 1.42 : 1.0;
     for (let i = 0; i < obstacles.length; i++) {
       const ob = obstacles[i];
-      ob.x = ob.baseX + Math.sin(state.time * ob.speed + ob.phase) * (ob.ampX || 0);
-      ob.y = ob.baseY + Math.sin(state.time * ob.speed + ob.phase) * (ob.ampY || 0);
+      ob.x = ob.baseX + Math.sin(state.time * ob.speed * obsSpeedMult + ob.phase) * (ob.ampX || 0);
+      ob.y = ob.baseY + Math.sin(state.time * ob.speed * obsSpeedMult + ob.phase) * (ob.ampY || 0);
       ob.blocking = false;
     }
 
@@ -1645,9 +1720,10 @@
         z.countdown = 0;
       }
 
+      const zSpeedMult = state.survivalMode ? 1.35 : 1.0;
       const harmonic =
-        Math.sin(state.time * z.sweepSpeed + z.phase) * z.sweepAmp +
-        Math.sin(state.time * z.sweepSpeed * 2.15 + z.phase * 0.7) * (z.sweepAmp * 0.16);
+        Math.sin(state.time * z.sweepSpeed * zSpeedMult + z.phase) * z.sweepAmp +
+        Math.sin(state.time * z.sweepSpeed * zSpeedMult * 2.15 + z.phase * 0.7) * (z.sweepAmp * 0.16);
       if (z.axis === 'x') {
         z.x = z.basePos + harmonic;
       } else {
@@ -1757,6 +1833,25 @@
     }
     if (dashCountEl) {
       dashCountEl.textContent = bat.dashCharges + '/' + bat.dashMaxCharges;
+    }
+    if (survivalRowEl) {
+      survivalRowEl.hidden = !state.survivalMode;
+      if (state.survivalMode && survTimerEl && survDrainEl) {
+        survTimerEl.textContent = state.survivalTime.toFixed(1) + 's';
+        survDrainEl.textContent =
+          state.survivalDrainRate > 0.1
+            ? '\u2212' + state.survivalDrainRate.toFixed(1) + '/s'
+            : 'SIPHON+';
+      }
+    }
+    if (sfBackdrop && sfModal) {
+      sfBackdrop.classList.toggle('visible', Boolean(state.survivalFailed));
+      sfModal.classList.toggle('visible', Boolean(state.survivalFailed));
+      if (state.survivalFailed) {
+        if (sfTime) sfTime.textContent = state.survivalTime.toFixed(1) + 's';
+        if (sfBest) sfBest.textContent = state.survivalBest.toFixed(1) + 's';
+        if (sfLevel) sfLevel.textContent = 'L' + state.levelId;
+      }
     }
     const totalPct = Math.round((totalBattery() / 200) * 100);
     if (hudBatteriesEl) {

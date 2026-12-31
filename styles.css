@@ -1110,6 +1110,63 @@ body {
   text-align: right;
 }
 
+/* Survival Mode HUD row & blackout dialog */
+.survival-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 108, 84, 0.28);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.survival-row[hidden] {
+  display: none;
+}
+
+.surv-label {
+  letter-spacing: 0.14em;
+  color: #ff9c8a;
+  font-weight: 700;
+}
+
+.surv-timer {
+  color: #ffe28c;
+  font-size: 11px;
+}
+
+.surv-drain {
+  color: #ff806a;
+  font-weight: 700;
+}
+
+.survival-fail-modal {
+  border-color: rgba(255, 92, 74, 0.68);
+  background: linear-gradient(160deg, rgba(44, 12, 20, 0.95), rgba(16, 5, 12, 0.97));
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.72),
+    0 0 54px rgba(255, 76, 62, 0.28);
+}
+
+.sf-badge {
+  color: #ff9886;
+  background: rgba(255, 92, 74, 0.16);
+  border-color: rgba(255, 92, 74, 0.5);
+}
+
+.sf-stats {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+#btn-survival[aria-pressed="true"] {
+  color: #ffd8c8;
+  border-color: rgba(255, 96, 78, 0.85);
+  background: linear-gradient(180deg, rgba(112, 28, 30, 0.92), rgba(54, 12, 16, 0.94));
+  box-shadow: 0 0 16px rgba(255, 86, 68, 0.34);
+}
+
 .bat-hints kbd {
   padding: 0px 4px;
   border-radius: 3px;

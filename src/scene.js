@@ -1511,6 +1511,21 @@
     } catch (err) {}
   }
 
+  function loadBestSurvival() {
+    try {
+      const v = parseFloat(global.localStorage.getItem('nautilus_catoptric_survival_best_v1') || '0');
+      return isFinite(v) && v > 0 ? v : 0;
+    } catch (err) {
+      return 0;
+    }
+  }
+
+  function saveBestSurvival(sec) {
+    try {
+      global.localStorage.setItem('nautilus_catoptric_survival_best_v1', String(sec));
+    } catch (err) {}
+  }
+
   function createInitialState(levelId) {
     const activeLevel = levelId === 6 ? 6 : levelId === 5 ? 5 : levelId === 4 ? 4 : levelId === 3 ? 3 : levelId === 2 ? 2 : 1;
     const def = LEVELS[activeLevel] || LEVELS[1];
@@ -1531,6 +1546,11 @@
       maxUnlockedLevel: loadMaxUnlockedLevel(),
       achievements: loadAchievements(),
       bestGrades: loadBestGrades(),
+      survivalMode: false,
+      survivalTime: 0,
+      survivalBest: loadBestSurvival(),
+      survivalFailed: false,
+      survivalDrainRate: 0,
       trench,
       colliders,
       reflectorPads: entities.reflectorPads || [],
@@ -1660,6 +1680,9 @@
       depleted: false
     };
     state.puzzle = makePuzzleState(nextId);
+    state.survivalTime = 0;
+    state.survivalFailed = false;
+    state.survivalDrainRate = 0;
     state.sonarPulses.push({ x: state.rig.x, y: state.rig.y, r: 10, maxR: 600, alpha: 0.72 });
   }
 
@@ -1719,4 +1742,5 @@
   N.saveMaxUnlockedLevel = saveMaxUnlockedLevel;
   N.saveAchievements = saveAchievements;
   N.saveBestGrades = saveBestGrades;
+  N.saveBestSurvival = saveBestSurvival;
 })(window);
