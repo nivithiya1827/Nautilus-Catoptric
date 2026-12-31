@@ -199,6 +199,8 @@
     const segments = [];
     const reflectorsHit = new Set();
     const receiverHits = {};
+    const receiverChains = {};
+    const coordinatedReflectors = new Set();
     let totalDistance = 0;
     let bounceCount = 0;
     let maxSegments = 32;
@@ -218,7 +220,8 @@
         strength: 1.0,
         beamHalfWidth: 4.5,
         lastReflectorId: null,
-        branchKind: 'primary' // 'primary' | 'reflected' | 'transmitted'
+        branchKind: 'primary', // 'primary' | 'reflected' | 'transmitted'
+        chainPath: ['RIG']
       }
     ];
 
@@ -388,6 +391,7 @@
 
         const nextBounce = ray.bounceIndex + 1;
         bounceCount = Math.max(bounceCount, nextBounce);
+        const nextChain = ray.chainPath.concat(hitReflector.id);
 
         const grazing = Math.pow(1 - cosInc, 3);
         const reflectance = clamp(0.91 + 0.06 * grazing, 0.88, 0.97);
@@ -406,7 +410,8 @@
             strength: splitStrength,
             beamHalfWidth: nextWidth,
             lastReflectorId: hitReflector.id,
-            branchKind: 'reflected'
+            branchKind: 'reflected',
+            chainPath: nextChain
           });
           queue.push({
             ox: nearest.x + dx * 2.2,
@@ -417,7 +422,8 @@
             strength: splitStrength,
             beamHalfWidth: nextWidth * 0.96,
             lastReflectorId: hitReflector.id,
-            branchKind: 'transmitted'
+            branchKind: 'transmitted',
+            chainPath: nextChain
           });
         } else {
           queue.push({
@@ -429,12 +435,17 @@
             strength: Math.max(0.45, endStrength * reflectance),
             beamHalfWidth: nextWidth,
             lastReflectorId: hitReflector.id,
-            branchKind: ray.branchKind === 'transmitted' ? 'transmitted' : 'reflected'
+            branchKind: ray.branchKind === 'transmitted' ? 'transmitted' : 'reflected',
+            chainPath: nextChain
           });
         }
       } else if (hitKind === 'receiver') {
         segments.push(seg);
         const rid = hitReceiver.id || 'S1';
+        const fullChain = ray.chainPath.concat(rid);
+        for (let ci = 1; ci < ray.chainPath.length; ci++) {
+          coordinatedReflectors.add(ray.chainPath[ci]);
+        }
         const prev = receiverHits[rid];
         if (!prev || endStrength > prev.flux) {
           receiverHits[rid] = {
@@ -444,8 +455,10 @@
             nx: nearest.nx,
             ny: nearest.ny,
             bounces: ray.bounceIndex,
-            flux: endStrength
+            flux: endStrength,
+            chainPath: fullChain
           };
+          receiverChains[rid] = fullChain;
         }
       } else {
         if (hitKind === 'obstacle') blockedByObstacle = true;
@@ -471,6 +484,9 @@
       receiverHit: primaryHit,
       bounceCount,
       reflectorsHit,
+      coordinatedReflectors,
+      coordinatedCount: coordinatedReflectors.size,
+      receiverChains,
       blockedByObstacle,
       totalDistance,
       deliveredFlux: hitKeys.length ? totalFlux / hitKeys.length : 0

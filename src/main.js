@@ -437,11 +437,12 @@
       const refl = state.reflectors.find(function (r) { return r.id === state.drag.id; });
       if (refl) {
         if (state.drag.mode === 'rotate') {
+          if (refl.locked) return;
           const ptrAngle = Math.atan2(pt.y - refl.y, pt.x - refl.x);
           const nextAngle = ptrAngle + (state.drag.angleOffset || 0);
           if (state.precisionMode) {
-            // Damp angular drag steps when holding Shift for fine sunlight control
-            refl.targetAngle = G.lerpAngle(refl.targetAngle, nextAngle, 0.35);
+            // Ultra-fine angular drag damping when holding Shift
+            refl.targetAngle = G.lerpAngle(refl.targetAngle, nextAngle, 0.2);
           } else {
             refl.targetAngle = nextAngle;
           }
@@ -478,7 +479,7 @@
 
   function onWheel(e) {
     e.preventDefault();
-    const fineScale = state.precisionMode ? 0.28 : 1.0;
+    const fineScale = state.precisionMode ? 0.14 : 1.0;
     const delta = Math.sign(e.deltaY) * 0.065 * fineScale;
     // Rotate hovered reflector, or selected reflector, or rig turret
     let targetRefl = null;
@@ -491,6 +492,7 @@
 
     state.autoAlignActive = false;
     if (targetRefl) {
+      if (targetRefl.locked) return;
       targetRefl.targetAngle += delta;
     } else {
       state.rig.targetAimAngle += delta;
@@ -555,6 +557,15 @@
       const order = ['rig'].concat(state.reflectors.map(function (r) { return r.id; }));
       const next = (order.indexOf(state.selectedId) + 1) % order.length;
       state.selectedId = order[next];
+    } else if (code === 'KeyP') {
+      // Toggle precision angle-lock on the currently selected reflector
+      if (state.selectedId !== 'rig') {
+        const refl = state.reflectors.find(function (r) { return r.id === state.selectedId; });
+        if (refl) {
+          refl.locked = !refl.locked;
+          refl.angVel = 0;
+        }
+      }
     } else if (code === 'Space') {
       triggerSonar();
     } else if (code === 'KeyR') {
@@ -623,9 +634,10 @@
       minusBtn.type = 'button';
       minusBtn.className = 'pod-nudge';
       minusBtn.textContent = '\u2212';
-      minusBtn.title = 'Tilt ' + refl.id + ' counter-clockwise';
+      minusBtn.title = 'Tilt ' + refl.id + ' counter-clockwise (Shift: 0.1\u00B0)';
       minusBtn.addEventListener('click', function () {
-        const step = state.precisionMode ? 0.012 : 0.045;
+        if (refl.locked) return;
+        const step = state.precisionMode ? 0.001745 : 0.008727; // 0.1° fine / 0.5° step
         state.autoAlignActive = false;
         refl.angVel = 0;
         refl.targetAngle -= step;
@@ -636,10 +648,14 @@
       slider.className = 'pod-slider';
       slider.min = '-180';
       slider.max = '180';
-      slider.step = '0.2';
+      slider.step = '0.1';
       slider.value = normalizeDeg(refl.angle).toFixed(1);
       slider.setAttribute('aria-label', 'Rotate reflector ' + refl.id);
       slider.addEventListener('input', function () {
+        if (refl.locked) {
+          slider.value = normalizeDeg(refl.angle).toFixed(1);
+          return;
+        }
         state.autoAlignActive = false;
         state.selectedId = refl.id;
         refl.angVel = 0;
@@ -650,23 +666,36 @@
       plusBtn.type = 'button';
       plusBtn.className = 'pod-nudge';
       plusBtn.textContent = '+';
-      plusBtn.title = 'Tilt ' + refl.id + ' clockwise';
+      plusBtn.title = 'Tilt ' + refl.id + ' clockwise (Shift: 0.1\u00B0)';
       plusBtn.addEventListener('click', function () {
-        const step = state.precisionMode ? 0.012 : 0.045;
+        if (refl.locked) return;
+        const step = state.precisionMode ? 0.001745 : 0.008727; // 0.1° fine / 0.5° step
         state.autoAlignActive = false;
         refl.angVel = 0;
         refl.targetAngle += step;
       });
 
+      const lockBtn = document.createElement('button');
+      lockBtn.type = 'button';
+      lockBtn.className = 'pod-lock';
+      lockBtn.textContent = refl.locked ? '\uD83D\uDD12' : '\uD83D\uDD13';
+      lockBtn.title = 'Lock/unlock ' + refl.id + ' angle (P)';
+      lockBtn.addEventListener('click', function () {
+        state.selectedId = refl.id;
+        refl.locked = !refl.locked;
+        refl.angVel = 0;
+      });
+
       controls.appendChild(minusBtn);
       controls.appendChild(slider);
       controls.appendChild(plusBtn);
+      controls.appendChild(lockBtn);
 
       pod.appendChild(top);
       pod.appendChild(controls);
       dockPodsEl.appendChild(pod);
 
-      dockRefs.push({ id: refl.id, pod: pod, degEl: degEl, slider: slider });
+      dockRefs.push({ id: refl.id, pod: pod, degEl: degEl, slider: slider, lockBtn: lockBtn });
     });
   }
 
@@ -1152,31 +1181,31 @@
     const r5Input = (keys.KeyL ? 1 : 0) - (keys.KeyJ ? 1 : 0);
     const r6Input = (keys.KeyK ? 1 : 0) - (keys.KeyI ? 1 : 0);
 
-    if (r1 && r1Input !== 0) {
+    if (r1 && !r1.locked && r1Input !== 0) {
       state.autoAlignActive = false;
       r1.angVel += r1Input * rotAccel * dt;
     }
-    if (r2 && r2Input !== 0) {
+    if (r2 && !r2.locked && r2Input !== 0) {
       state.autoAlignActive = false;
       r2.angVel += r2Input * rotAccel * dt;
     }
     if (r3Input !== 0) {
       state.autoAlignActive = false;
-      if (r3) {
+      if (r3 && !r3.locked) {
         r3.angVel += r3Input * rotAccel * dt;
-      } else {
+      } else if (!r3) {
         rig.angVel += r3Input * rotAccel * dt;
       }
     }
-    if (r4 && r4Input !== 0) {
+    if (r4 && !r4.locked && r4Input !== 0) {
       state.autoAlignActive = false;
       r4.angVel += r4Input * rotAccel * dt;
     }
-    if (r5 && r5Input !== 0) {
+    if (r5 && !r5.locked && r5Input !== 0) {
       state.autoAlignActive = false;
       r5.angVel += r5Input * rotAccel * dt;
     }
-    if (r6 && r6Input !== 0) {
+    if (r6 && !r6.locked && r6Input !== 0) {
       state.autoAlignActive = false;
       r6.angVel += r6Input * rotAccel * dt;
     }
@@ -1314,6 +1343,7 @@
     const reqRefls = def.requiredReflectors || 2;
     const minFlux = def.minFlux || 0;
     const reflCount = beam.reflectorsHit.size;
+    const coordCount = beam.coordinatedCount !== undefined ? beam.coordinatedCount : reflCount;
     const allRecsHit = beam.allReceiversHit;
 
     let anyLowFlux = false;
@@ -1326,7 +1356,7 @@
       if (!concentrated) allConcentrated = false;
     }
 
-    const validPuzzleHit = allConcentrated && reflCount >= reqRefls;
+    const validPuzzleHit = allConcentrated && coordCount >= reqRefls;
     const minBatPct = def.minBatteryPct || 0;
     const reservePct = Math.round((totalBattery() / 200) * 100);
     const hasEnoughBattery = reservePct >= minBatPct;
@@ -1654,8 +1684,8 @@
             ent.vy += pushDir * pushForce * dt;
           }
 
-          // Subtle torsional disturbance on reflectors caught inside crushing fronts
-          if (ent !== rig) {
+          // Subtle torsional disturbance on unlocked reflectors caught inside crushing fronts
+          if (ent !== rig && !ent.locked) {
             ent.targetAngle += Math.sin(state.time * 4.5 + ei) * 0.22 * dt;
           }
         }
@@ -1764,8 +1794,15 @@
       const reflObj = state.reflectors.find(function (r) { return r.id === ref.id; });
       if (!reflObj) continue;
       const isHit = Boolean(beam && beam.reflectorsHit.has(reflObj.id));
+      const isCoord = Boolean(beam && beam.coordinatedReflectors && beam.coordinatedReflectors.has(reflObj.id));
       ref.pod.classList.toggle('selected', state.selectedId === reflObj.id);
       ref.pod.classList.toggle('lit', isHit);
+      ref.pod.classList.toggle('coordinated', isCoord);
+      ref.pod.classList.toggle('locked', Boolean(reflObj.locked));
+      if (ref.lockBtn) {
+        ref.lockBtn.classList.toggle('active', Boolean(reflObj.locked));
+        ref.lockBtn.textContent = reflObj.locked ? '\uD83D\uDD12' : '\uD83D\uDD13';
+      }
       const rDeg = normalizeDeg(reflObj.angle);
       ref.degEl.textContent = rDeg.toFixed(1) + '\u00B0';
       if (document.activeElement !== ref.slider) {
@@ -2057,9 +2094,13 @@
     } else if (beam && beam.hitsReceiver) {
       statusBanner.classList.add('visible');
       const fluxPct = Math.round((beam.deliveredFlux || 0) * 100);
+      const def = N.LEVELS[state.levelId] || N.LEVELS[1];
+      const reqR = def.requiredReflectors || 2;
+      const totRec = (state.receivers && state.receivers.length) || 1;
+      const coordC = beam.coordinatedCount !== undefined ? beam.coordinatedCount : beam.reflectorsHit.size;
       statusText.textContent =
-        state.levelId === 3
-          ? 'CHARGING ' + beam.receiversHitCount + '/2 RECEIVERS · ' + fluxPct + '% FLUX'
+        totRec >= 2
+          ? 'SYNC ' + beam.receiversHitCount + '/' + totRec + ' · CHAIN ' + coordC + '/' + reqR + ' · ' + fluxPct + '% FLUX'
           : 'CHARGING SOLAR RECEIVER · ' + fluxPct + '% FLUX';
       if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');

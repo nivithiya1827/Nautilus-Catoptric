@@ -1255,6 +1255,43 @@ body {
   border-color: rgba(46, 242, 194, 0.46);
 }
 
+.refl-pod.coordinated {
+  border-color: rgba(46, 242, 194, 0.82);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), 0 0 14px rgba(46, 242, 194, 0.24);
+}
+
+.refl-pod.locked .pod-slider {
+  opacity: 0.48;
+}
+
+.pod-lock {
+  cursor: pointer;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 5px;
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(242, 199, 119, 0.26);
+  transition: all 140ms ease;
+}
+
+.pod-lock:hover {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+
+.pod-lock.active {
+  color: #041d22;
+  background: linear-gradient(135deg, #f2c777, #2ef2c2);
+  border-color: transparent;
+  box-shadow: 0 0 10px rgba(46, 242, 194, 0.45);
+}
+
 .pod-top {
   display: flex;
   align-items: center;

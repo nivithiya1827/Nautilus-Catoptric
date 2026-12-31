@@ -970,6 +970,30 @@
       ctx.fillText(isCrush ? 'MOVE!' : 'DANGER', 0, r.handleDist + 28);
     }
 
+    // Coordinated-chain emerald ring when this reflector actively feeds a receiver!
+    const isCoordinated = Boolean(
+      state.beam && state.beam.coordinatedReflectors && state.beam.coordinatedReflectors.has(r.id)
+    );
+    if (isCoordinated) {
+      ctx.strokeStyle = 'rgba(46, 242, 194, ' + (0.42 + 0.22 * Math.sin(state.time * 4.5)).toFixed(3) + ')';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, r.handleDist + 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Precision angle-lock brace ring when player locks this reflector in place
+    if (r.locked) {
+      ctx.strokeStyle = 'rgba(242, 199, 119, 0.85)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, r.handleDist + 11, -0.35, 0.35);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r.handleDist + 11, Math.PI - 0.35, Math.PI + 0.35);
+      ctx.stroke();
+    }
+
     // Backlight halo when energized by beam
     if (lit > 0.05) {
       const hg = ctx.createRadialGradient(0, 0, 8, 0, 0, 74);
@@ -1926,8 +1950,27 @@
     // 9. Exact ray-traced volumetric solar beam & split branches
     drawSolarBeams(ctx, state);
 
-    // 10. All Solar Receiver pedestals & animated collector domes
+    // 10. Multi-target receiver sync arcs + all Solar Receiver pedestals
     const receivers = state.receivers && state.receivers.length ? state.receivers : [state.receiver];
+    if (receivers.length >= 2) {
+      const litRecs = receivers.filter(function (rc) { return rc.receiving || rc.completed; });
+      if (litRecs.length >= 2) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.strokeStyle = 'rgba(46, 242, 194, ' + (0.20 + 0.12 * Math.sin(state.time * 5.0)).toFixed(3) + ')';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([8, 10]);
+        ctx.lineDashOffset = -state.time * 38;
+        ctx.beginPath();
+        for (let li = 0; li < litRecs.length - 1; li++) {
+          ctx.moveTo(litRecs[li].x, litRecs[li].y);
+          ctx.lineTo(litRecs[li + 1].x, litRecs[li + 1].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
     for (let i = 0; i < receivers.length; i++) {
       drawSolarReceiver(ctx, state, receivers[i]);
     }
