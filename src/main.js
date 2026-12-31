@@ -83,6 +83,16 @@
   const btnSfExit = document.getElementById('btn-sf-exit');
   const btnSfRetry = document.getElementById('btn-sf-retry');
   const btnSurvival = document.getElementById('btn-survival');
+  const gvBackdrop = document.getElementById('grand-victory-backdrop');
+  const gvModal = document.getElementById('grand-victory-modal');
+  const gvRank = document.getElementById('gv-rank');
+  const gvTier = document.getElementById('gv-tier');
+  const gvScore = document.getElementById('gv-score');
+  const gvTime = document.getElementById('gv-time');
+  const gvTrophies = document.getElementById('gv-trophies');
+  const gvLevels = document.getElementById('gv-levels');
+  const btnGvClose = document.getElementById('btn-gv-close');
+  const btnGvReplay = document.getElementById('btn-gv-replay');
   const btnReplay = document.getElementById('btn-replay');
   const btnNextLevel = document.getElementById('btn-next-level');
   const btnAlign = document.getElementById('btn-align');
@@ -925,12 +935,89 @@
     });
   }
 
+  function closeGrandVictory() {
+    if (gvBackdrop) gvBackdrop.classList.remove('visible');
+    if (gvModal) gvModal.classList.remove('visible');
+  }
+
+  function openGrandVictory() {
+    const rankScore = { C: 1, B: 2, A: 3, S: 4 };
+    let totalScore = 0;
+    let totalTime = 0;
+    let gradeSum = 0;
+    let gradeCount = 0;
+
+    if (gvLevels) gvLevels.innerHTML = '';
+    for (let lvl = 1; lvl <= 6; lvl++) {
+      const s = Number(state.bestScores[lvl] || 0);
+      const t = Number(state.bestTimes[lvl] || 0);
+      const g = state.bestGrades[lvl] || '—';
+      totalScore += s;
+      totalTime += t;
+      if (rankScore[g]) {
+        gradeSum += rankScore[g];
+        gradeCount += 1;
+      }
+      if (gvLevels) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'gv-level-btn';
+        b.innerHTML =
+          '<strong>LEVEL ' + lvl + '</strong>' +
+          '<span class="gv-grade">RANK ' + g + '</span>' +
+          '<span>' + (s > 0 ? s.toLocaleString() : '—') + '</span>';
+        (function (targetLvl) {
+          b.addEventListener('click', function () {
+            closeGrandVictory();
+            switchLevel(targetLvl);
+          });
+        })(lvl);
+        gvLevels.appendChild(b);
+      }
+    }
+
+    const avg = gradeCount > 0 ? gradeSum / gradeCount : 4;
+    const overall = avg >= 3.5 ? 'S' : avg >= 2.75 ? 'A' : avg >= 1.75 ? 'B' : 'C';
+    const overallTier =
+      overall === 'S'
+        ? 'ABYSSAL MASTERWORK'
+        : overall === 'A'
+          ? 'PRIME NAVIGATOR'
+          : overall === 'B'
+            ? 'STEADY VOYAGER'
+            : 'TRENCH EXPLORER';
+
+    if (gvRank) {
+      gvRank.textContent = overall;
+      gvRank.className = 'pc-rank rank-' + overall.toLowerCase();
+    }
+    if (gvTier) gvTier.textContent = overallTier;
+    if (gvScore) gvScore.textContent = totalScore.toLocaleString();
+    if (gvTime) gvTime.textContent = totalTime.toFixed(1) + 's';
+    if (gvTrophies) {
+      gvTrophies.textContent = state.achievements.length + ' / ' + (N.ACHIEVEMENTS ? N.ACHIEVEMENTS.length : 9);
+    }
+
+    if (gvBackdrop) gvBackdrop.classList.add('visible');
+    if (gvModal) gvModal.classList.add('visible');
+    audio.playGrandVictoryFanfare();
+  }
+
+  if (btnGvClose) btnGvClose.addEventListener('click', closeGrandVictory);
+  if (gvBackdrop) gvBackdrop.addEventListener('click', closeGrandVictory);
+  if (btnGvReplay) {
+    btnGvReplay.addEventListener('click', function () {
+      closeGrandVictory();
+      switchLevel(1);
+    });
+  }
+
   if (btnNextLevel) {
     btnNextLevel.addEventListener('click', function () {
       if (state.levelId < 6) {
         switchLevel(state.levelId + 1);
       } else {
-        switchLevel(1);
+        openGrandVictory();
       }
     });
   }
@@ -1547,6 +1634,14 @@
         state.bestGrades[state.levelId] = pz.evalRank;
         N.saveBestGrades(state.bestGrades);
       }
+      if (!state.bestScores[state.levelId] || pz.score > state.bestScores[state.levelId]) {
+        state.bestScores[state.levelId] = pz.score;
+        N.saveBestScores(state.bestScores);
+      }
+      if (!state.bestTimes[state.levelId] || pz.solveTime < state.bestTimes[state.levelId]) {
+        state.bestTimes[state.levelId] = pz.solveTime;
+        N.saveBestTimes(state.bestTimes);
+      }
 
       // Unlock Achievements
       const newlyEarned = [];
@@ -1601,7 +1696,11 @@
       }
 
       pz.celebrateFlash = 1.6;
-      audio.playReceiverComplete();
+      if (state.levelId === 6) {
+        audio.playGrandVictoryFanfare();
+      } else {
+        audio.playReceiverComplete();
+      }
       for (let i = 0; i < receivers.length; i++) {
         const rObj = receivers[i];
         state.sonarPulses.push({ x: rObj.x, y: rObj.y, r: 24, maxR: 780, alpha: 0.85 });
@@ -2116,7 +2215,7 @@
           }
         }
         if (btnNextLevel) {
-          btnNextLevel.textContent = state.levelId < 6 ? 'Next Level \u2192' : 'Play Level 1';
+          btnNextLevel.textContent = state.levelId < 6 ? 'Next Level \u2192' : 'Grand Victory \u2605';
         }
         if (pcReserve) {
           pcReserve.textContent = (pz.solvedReservePct !== undefined ? pz.solvedReservePct : Math.round((totalBattery() / 200) * 100)) + '%';

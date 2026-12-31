@@ -150,6 +150,32 @@
       });
     }
 
+    function playGrandVictoryFanfare() {
+      if (!enabled || !ctx) return;
+      const now = ctx.currentTime;
+      const notes = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+      notes.forEach(function (freq, idx) {
+        const osc = ctx.createOscillator();
+        const shimmer = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + idx * 0.085;
+        osc.type = 'triangle';
+        shimmer.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        shimmer.frequency.setValueAtTime(freq * 2, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.14, start + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 2.8);
+        osc.connect(gain);
+        shimmer.connect(gain);
+        gain.connect(masterGain);
+        osc.start(start);
+        shimmer.start(start);
+        osc.stop(start + 2.9);
+        shimmer.stop(start + 2.9);
+      });
+    }
+
     function updateCharge(charge, receiving) {
       if (!enabled || !ctx || !chargeGain || !chargeOsc) return;
       const targetGain = receiving ? 0.04 + charge * 0.08 : charge > 0.95 ? 0.025 : 0;
@@ -165,6 +191,7 @@
       playSonarPing,
       playMirrorLock,
       playReceiverComplete,
+      playGrandVictoryFanfare,
       updateCharge
     };
   }

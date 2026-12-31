@@ -1167,6 +1167,127 @@ body {
   box-shadow: 0 0 16px rgba(255, 86, 68, 0.34);
 }
 
+/* Grand Victory Finale Screen */
+.grand-victory-modal {
+  width: min(510px, calc(100vw - 32px));
+  z-index: 45;
+  border-color: rgba(255, 224, 128, 0.78);
+  background: linear-gradient(160deg, rgba(10, 40, 54, 0.96), rgba(4, 16, 28, 0.98));
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.78),
+    0 0 70px rgba(255, 214, 110, 0.28),
+    0 0 42px rgba(46, 242, 194, 0.24),
+    inset 0 1px 0 rgba(255, 238, 178, 0.42);
+}
+
+.gv-crest {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+}
+
+.gv-sunburst {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 224, 128, 0.7);
+  background: radial-gradient(circle, rgba(255, 224, 128, 0.28), rgba(46, 242, 194, 0.1) 58%, transparent 72%);
+  animation: spinSlow 10s linear infinite;
+}
+
+.gv-trophy {
+  position: relative;
+  font-size: 38px;
+  color: #ffe690;
+  text-shadow: 0 0 22px rgba(255, 216, 112, 0.85);
+}
+
+.gv-badge {
+  color: #ffe694;
+  background: rgba(255, 216, 112, 0.14);
+  border-color: rgba(255, 216, 112, 0.48);
+}
+
+.gv-overall {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 224, 128, 0.26);
+}
+
+.gv-totals {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.gv-totals span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.gv-totals strong {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--brass-bright);
+}
+
+.gv-levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.gv-level-btn {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(242, 199, 119, 0.26);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  transition: all 160ms ease;
+}
+
+.gv-level-btn:hover {
+  border-color: var(--biolum-teal);
+  background: rgba(46, 242, 194, 0.12);
+  transform: translateY(-1px);
+}
+
+.gv-level-btn strong {
+  font-size: 11px;
+  color: var(--brass-bright);
+}
+
+.gv-level-btn span {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.gv-level-btn .gv-grade {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--biolum-teal);
+}
+
 .bat-hints kbd {
   padding: 0px 4px;
   border-radius: 3px;

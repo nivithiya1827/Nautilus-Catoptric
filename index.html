@@ -204,6 +204,37 @@
       </div>
     </section>
 
+    <!-- Grand Victory Finale Screen (shown after completing Level 6 Final Energy Core) -->
+    <div id="grand-victory-backdrop" class="level-complete-backdrop" aria-hidden="true"></div>
+    <section id="grand-victory-modal" class="puzzle-complete grand-victory-modal" role="dialog" aria-modal="false" aria-labelledby="gv-title">
+      <div class="gv-crest" aria-hidden="true">
+        <span class="gv-sunburst"></span>
+        <span class="gv-trophy">&#9733;</span>
+      </div>
+      <div class="pc-badge gv-badge">CAMPAIGN COMPLETE &middot; ALL TRENCHES RESTORED</div>
+      <h2 id="gv-title">Grand Victory</h2>
+      <p class="pc-subtitle">The Nautilus shines again across the abyssal trench. Every Solar Receiver and Energy Core is synchronized.</p>
+
+      <div class="gv-overall">
+        <div class="pc-rank-wrap">
+          <div id="gv-rank" class="pc-rank rank-s">S</div>
+          <span id="gv-tier" class="pc-tier">MASTERWORK</span>
+        </div>
+        <div class="gv-totals">
+          <div><span>FINAL SCORE</span><strong id="gv-score">0</strong></div>
+          <div><span>TOTAL TIME</span><strong id="gv-time">0.0s</strong></div>
+          <div><span>TROPHIES</span><strong id="gv-trophies">0 / 9</strong></div>
+        </div>
+      </div>
+
+      <div id="gv-levels" class="gv-levels" aria-label="Level progression and selection"></div>
+
+      <div class="pc-actions">
+        <button id="btn-gv-close" class="btn-secondary" type="button">Inspect Trench</button>
+        <button id="btn-gv-replay" class="btn-primary" type="button">Replay Campaign</button>
+      </div>
+    </section>
+
     <!-- Achievements Screen Modal -->
     <div id="achievements-backdrop" class="level-complete-backdrop" aria-hidden="true"></div>
     <section id="achievements-modal" class="achievements-modal" role="dialog" aria-modal="false" aria-labelledby="ach-title">

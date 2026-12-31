@@ -1521,6 +1521,22 @@
     }
   }
 
+  function loadScoreMap(key) {
+    try {
+      const raw = global.localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function saveScoreMap(key, map) {
+    try {
+      global.localStorage.setItem(key, JSON.stringify(map));
+    } catch (err) {}
+  }
+
   function saveBestSurvival(sec) {
     try {
       global.localStorage.setItem('nautilus_catoptric_survival_best_v1', String(sec));
@@ -1547,6 +1563,8 @@
       maxUnlockedLevel: loadMaxUnlockedLevel(),
       achievements: loadAchievements(),
       bestGrades: loadBestGrades(),
+      bestScores: loadScoreMap('nautilus_catoptric_scores_v1'),
+      bestTimes: loadScoreMap('nautilus_catoptric_times_v1'),
       survivalMode: false,
       survivalTime: 0,
       survivalBest: loadBestSurvival(),
@@ -1749,5 +1767,7 @@
   N.saveMaxUnlockedLevel = saveMaxUnlockedLevel;
   N.saveAchievements = saveAchievements;
   N.saveBestGrades = saveBestGrades;
+  N.saveBestScores = function (m) { saveScoreMap('nautilus_catoptric_scores_v1', m); };
+  N.saveBestTimes = function (m) { saveScoreMap('nautilus_catoptric_times_v1', m); };
   N.saveBestSurvival = saveBestSurvival;
 })(window);
