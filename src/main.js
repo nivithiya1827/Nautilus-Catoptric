@@ -547,6 +547,8 @@
       state.selectedId = 'R4';
     } else if (code === 'Digit5' && state.reflectors.length >= 5) {
       state.selectedId = 'R5';
+    } else if (code === 'Digit6' && state.reflectors.length >= 6) {
+      state.selectedId = 'R6';
     } else if (code === 'Digit0' || code === 'Escape') {
       state.selectedId = 'rig';
     } else if (code === 'Tab') {
@@ -579,7 +581,7 @@
     if (!dockPodsEl) return;
     dockPodsEl.innerHTML = '';
     dockRefs = [];
-    const keyLabels = { R1: 'Q/E', R2: 'Z/C', R3: '[/]', R4: 'U/O', R5: 'J/L' };
+    const keyLabels = { R1: 'Q/E', R2: 'Z/C', R3: '[/]', R4: 'U/O', R5: 'J/L', R6: 'I/K' };
 
     state.reflectors.forEach(function (refl) {
       const pod = document.createElement('div');
@@ -772,7 +774,7 @@
       btnLvl6.setAttribute('aria-disabled', l6Unlocked ? 'false' : 'true');
       btnLvl6.textContent = l6Unlocked ? 'L6' : '\uD83D\uDD12 L6';
       btnLvl6.title = l6Unlocked
-        ? 'Final Level 6: The Catoptric Gauntlet (Zero Crushing-Zone Breaches)'
+        ? 'Final Level 6: The Hadal Citadel (6 Reflectors, 4 Receivers)'
         : 'Complete all Level 4 objectives to unlock the Final Level';
     }
   }
@@ -1141,12 +1143,14 @@
     const r3 = state.reflectors[2];
     const r4 = state.reflectors[3];
     const r5 = state.reflectors[4];
+    const r6 = state.reflectors[5];
 
     const r1Input = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
     const r2Input = (keys.KeyC ? 1 : 0) - (keys.KeyZ ? 1 : 0);
     const r3Input = (keys.BracketRight ? 1 : 0) - (keys.BracketLeft ? 1 : 0);
     const r4Input = (keys.KeyO ? 1 : 0) - (keys.KeyU ? 1 : 0);
     const r5Input = (keys.KeyL ? 1 : 0) - (keys.KeyJ ? 1 : 0);
+    const r6Input = (keys.KeyK ? 1 : 0) - (keys.KeyI ? 1 : 0);
 
     if (r1 && r1Input !== 0) {
       state.autoAlignActive = false;
@@ -1171,6 +1175,10 @@
     if (r5 && r5Input !== 0) {
       state.autoAlignActive = false;
       r5.angVel += r5Input * rotAccel * dt;
+    }
+    if (r6 && r6Input !== 0) {
+      state.autoAlignActive = false;
+      r6.angVel += r6Input * rotAccel * dt;
     }
 
     rig.angVel *= rotDamp;
@@ -1772,10 +1780,35 @@
       const hitR3 = beam.reflectorsHit.has('R3');
       const hitR4 = beam.reflectorsHit.has('R4');
       const hitR5 = beam.reflectorsHit.has('R5');
+      const hitR6 = beam.reflectorsHit.has('R6');
       const hitS1 = Boolean(beam.receiverHits && beam.receiverHits.S1);
       const hitS2 = Boolean(beam.receiverHits && beam.receiverHits.S2);
       const hitS3 = Boolean(beam.receiverHits && beam.receiverHits.S3);
-      if (state.levelId >= 5) {
+      const hitS4 = Boolean(beam.receiverHits && beam.receiverHits.S4);
+      if (state.levelId === 6) {
+        beamChainEl.innerHTML =
+          '<span class="chain-node lit">RIG</span>' +
+          '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR1 ? 'lit' : '') + '">R1</span>' +
+          '<span class="chain-arrow ' + (hitR2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR2 ? 'lit' : '') + '">R2\u229A</span>' +
+          '<span class="chain-arrow ' + (hitR3 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node ' + (hitR3 ? 'lit' : '') + '">R3</span>' +
+          '<span class="chain-arrow ' + (hitS1 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS1 ? 'lit' : '') + '">S1</span>' +
+          '<span class="chain-arrow ' + (hitR4 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node ' + (hitR4 ? 'lit' : '') + '">R4\u229A</span>' +
+          '<span class="chain-arrow ' + (hitS2 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS2 ? 'lit' : '') + '">S2</span>' +
+          '<span class="chain-arrow ' + (hitR5 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node ' + (hitR5 ? 'lit' : '') + '">R5\u229A</span>' +
+          '<span class="chain-arrow ' + (hitS3 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS3 ? 'lit' : '') + '">S3</span>' +
+          '<span class="chain-arrow ' + (hitR6 ? 'lit' : '') + '">/</span>' +
+          '<span class="chain-node ' + (hitR6 ? 'lit' : '') + '">R6</span>' +
+          '<span class="chain-arrow ' + (hitS4 ? 'lit' : '') + '">\u2192</span>' +
+          '<span class="chain-node rec ' + (hitS4 ? 'lit' : '') + '">S4</span>';
+      } else if (state.levelId === 5) {
         beamChainEl.innerHTML =
           '<span class="chain-node lit">RIG</span>' +
           '<span class="chain-arrow ' + (hitR1 ? 'lit' : '') + '">\u2192</span>' +
@@ -1839,17 +1872,20 @@
     const hasR2 = Boolean(beam && beam.reflectorsHit.has('R2'));
     const hasR3 = Boolean(beam && beam.reflectorsHit.has('R3'));
     const pz = state.puzzle;
-    if (state.levelId >= 5) {
+    if (state.levelId === 6) {
+      const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
+      const hitS2 = Boolean(beam && beam.receiverHits && beam.receiverHits.S2);
+      const hitS3 = Boolean(beam && beam.receiverHits && beam.receiverHits.S3);
+      const hitS4 = Boolean(beam && beam.receiverHits && beam.receiverHits.S4);
+      if (objR1) objR1.classList.toggle('done', (beam && beam.reflectorsHit.size >= 6) || pz.solved);
+      if (objR2) objR2.classList.toggle('done', (hitS1 && hitS2 && hitS3 && hitS4) || pz.solved);
+      if (objRec) objRec.classList.toggle('done', (!pz.zoneBreached && pz.solved));
+    } else if (state.levelId === 5) {
       const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
       const hitS2 = Boolean(beam && beam.receiverHits && beam.receiverHits.S2);
       const hitS3 = Boolean(beam && beam.receiverHits && beam.receiverHits.S3);
       if (objR1) objR1.classList.toggle('done', (beam && beam.reflectorsHit.size >= 5) || pz.solved);
-      if (objR2) {
-        objR2.classList.toggle(
-          'done',
-          state.levelId === 6 ? (!pz.zoneBreached && hitS1 && hitS2 && hitS3) || pz.solved : (hitS1 && hitS2 && hitS3) || pz.solved
-        );
-      }
+      if (objR2) objR2.classList.toggle('done', (hitS1 && hitS2 && hitS3) || pz.solved);
       if (objRec) objRec.classList.toggle('done', pz.solved);
     } else if (state.levelId === 4) {
       const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
@@ -1887,7 +1923,7 @@
         if (pcSubtitle) {
           pcSubtitle.textContent =
             state.levelId === 6
-              ? 'Gauntlet cleared! All 3 receivers lit with zero crushing-zone breaches!'
+              ? 'Citadel restored! All 6 reflectors and 4 solar receivers ignited cleanly!'
               : state.levelId === 5
                 ? 'All 5 reflectors and 3 abyssal receivers conquered!'
                 : state.levelId === 4
@@ -1913,12 +1949,12 @@
                 : 'LEVEL 4 AVAILABLE: THE HADAL TRINITY';
             } else if (state.levelId === 4) {
               pcUnlockText.textContent = pz.justUnlockedLevel6
-                ? 'FINAL LEVEL UNLOCKED: LEVEL 6 — THE CATOPTRIC GAUNTLET'
-                : 'FINAL LEVEL AVAILABLE: LEVEL 6 — THE CATOPTRIC GAUNTLET';
+                ? 'FINAL LEVEL UNLOCKED: LEVEL 6 — THE HADAL CITADEL'
+                : 'FINAL LEVEL AVAILABLE: LEVEL 6 — THE HADAL CITADEL';
             } else if (state.levelId === 5) {
               pcUnlockText.textContent = pz.justUnlockedLevel6
-                ? 'LEVEL 6 UNLOCKED: THE CATOPTRIC GAUNTLET'
-                : 'LEVEL 6 AVAILABLE: THE CATOPTRIC GAUNTLET';
+                ? 'LEVEL 6 UNLOCKED: THE HADAL CITADEL'
+                : 'LEVEL 6 AVAILABLE: THE HADAL CITADEL';
             }
           }
         }

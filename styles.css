@@ -1235,8 +1235,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 152px;
-  padding: 5px 9px 6px;
+  min-width: 136px;
+  padding: 5px 8px 6px;
   border-radius: 10px;
   background: linear-gradient(155deg, rgba(8, 28, 48, 0.84), rgba(3, 12, 24, 0.82));
   border: 1px solid rgba(242, 199, 119, 0.24);

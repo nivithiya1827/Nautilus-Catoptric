@@ -32,8 +32,87 @@
       { x: 1152, y: 95 }
     ];
 
-    if (levelId === 5 || levelId === 6) {
-      // Level 5 & Level 6: Deeper 1760×980 trench with narrow basalt
+    if (levelId === 6) {
+      // Level 6 (Final Environment): "The Hadal Citadel" — Expansive 1920×1080 abyssal trench
+      // with complex interconnected pathways, 6 reflectors (R2/R4/R5 splitters), and 4 Solar Receivers!
+      const lWall = [
+        { x: -220, y: -180 },
+        { x: 136, y: -180 },
+        { x: 108, y: 120 },
+        { x: 84, y: 340 },
+        { x: 112, y: 560 },
+        { x: 82, y: 780 },
+        { x: 122, y: 940 },
+        { x: -220, y: 1000 }
+      ];
+      const rWall = [
+        { x: 1810, y: -180 },
+        { x: 2140, y: -180 },
+        { x: 2140, y: 1000 },
+        { x: 1795, y: 950 },
+        { x: 1830, y: 760 },
+        { x: 1850, y: 560 },
+        { x: 1825, y: 360 },
+        { x: 1848, y: 160 },
+        { x: 1815, y: 0 }
+      ];
+      const fRidge = [
+        { x: -220, y: 1260 },
+        { x: -220, y: 950 },
+        { x: 120, y: 930 },
+        { x: 340, y: 940 },
+        { x: 520, y: 930 },
+        { x: 700, y: 935 },
+        { x: 825, y: 690 },
+        { x: 910, y: 645 },
+        { x: 990, y: 932 },
+        { x: 1110, y: 932 },
+        { x: 1245, y: 938 },
+        { x: 1300, y: 690 },
+        { x: 1365, y: 685 },
+        { x: 1410, y: 930 },
+        { x: 1495, y: 932 },
+        { x: 1585, y: 936 },
+        { x: 1625, y: 760 },
+        { x: 1785, y: 790 },
+        { x: 1820, y: 945 },
+        { x: 2140, y: 990 },
+        { x: 2140, y: 1260 }
+      ];
+
+      // Hanging upper basalt spires framing the narrow upper corridor (y ≈ 270 stays clear!)
+      const spireA = [
+        { x: 470, y: -180 }, { x: 560, y: -180 }, { x: 542, y: 140 }, { x: 514, y: 182 }, { x: 486, y: 140 }
+      ];
+      const spireB = [
+        { x: 860, y: -180 }, { x: 950, y: -180 }, { x: 932, y: 142 }, { x: 904, y: 185 }, { x: 876, y: 142 }
+      ];
+      const spireC = [
+        { x: 1245, y: -180 }, { x: 1335, y: -180 }, { x: 1318, y: 140 }, { x: 1290, y: 180 }, { x: 1262, y: 140 }
+      ];
+
+      // Suspended lower ledges forming interconnected canyon pathways
+      const ledgeWest = [
+        { x: 280, y: 520 }, { x: 465, y: 520 }, { x: 445, y: 568 }, { x: 305, y: 572 }
+      ];
+      const ledgeMid = [
+        { x: 815, y: 458 }, { x: 995, y: 458 }, { x: 975, y: 504 }, { x: 838, y: 508 }
+      ];
+      const ledgeEast = [
+        { x: 1205, y: 468 }, { x: 1375, y: 468 }, { x: 1352, y: 514 }, { x: 1228, y: 518 }
+      ];
+
+      return {
+        leftWall: lWall,
+        rightWall: rWall,
+        floorRidge: fRidge,
+        extraPolys: [spireA, spireB, spireC, ledgeWest, ledgeMid, ledgeEast],
+        platforms: [ledgeWest, ledgeMid, ledgeEast]
+      };
+    }
+
+    if (levelId === 5) {
+      // Level 5: Deeper 1760×980 trench with narrow basalt
       // corridors, dividing rock spires, 5 reflectors, and 3 separated Solar Receivers!
       const lWall = [
         { x: -200, y: -160 },
@@ -267,7 +346,17 @@
   }
 
   function buildKelpStrands(levelId) {
-    const anchors = levelId === 5
+    const anchors = levelId === 6
+      ? [
+          { x: 165, y: 924, h: 130, count: 6 },
+          { x: 345, y: 938, h: 102, count: 5 },
+          { x: 645, y: 934, h: 112, count: 6 },
+          { x: 995, y: 932, h: 108, count: 6 },
+          { x: 1225, y: 936, h: 100, count: 5 },
+          { x: 1525, y: 932, h: 112, count: 6 },
+          { x: 1755, y: 785, h: 98, count: 5 }
+        ]
+      : levelId === 5
       ? [
           { x: 165, y: 832, h: 124, count: 6 },
           { x: 365, y: 842, h: 98, count: 5 },
@@ -342,6 +431,23 @@
   }
 
   function createConduitPath(levelId) {
+    if (levelId === 6) {
+      return [
+        { x: 1715, y: 780 },
+        { x: 1625, y: 760 },
+        { x: 1585, y: 936 },
+        { x: 1455, y: 930 },
+        { x: 1365, y: 685 },
+        { x: 1300, y: 690 },
+        { x: 1245, y: 938 },
+        { x: 1110, y: 932 },
+        { x: 990, y: 932 },
+        { x: 910, y: 645 },
+        { x: 825, y: 690 },
+        { x: 700, y: 935 },
+        { x: 520, y: 930 }
+      ];
+    }
     if (levelId === 5) {
       return [
         { x: 1545, y: 820 },
@@ -501,26 +607,26 @@
     },
     6: {
       id: 6,
-      title: 'The Catoptric Gauntlet',
-      eyebrow: 'LEVEL 6 · 9,600 M',
+      title: 'The Hadal Citadel',
+      eyebrow: 'FINAL LEVEL · 9,840 M',
       difficulty: 'GAUNTLET',
       minBatteryPct: 25,
       batteryCap: 150, // Capped dual-battery reserve (Cell A max 50%, Cell B max 100%)
       requireSolarForRecharge: true,
-      noHazardEntry: true, // Must activate all 3 receivers WITHOUT entering a crushing zone
-      worldW: 1760,
-      worldH: 980,
-      baseScore: 6000,
-      parTime: 72,
-      energyTarget: 4200,
-      requiredReflectors: 5,
-      minFlux: 0.22,
+      noHazardEntry: true, // Must activate all 4 receivers WITHOUT entering a crushing zone
+      worldW: 1920,
+      worldH: 1080,
+      baseScore: 7500,
+      parTime: 86,
+      energyTarget: 4800,
+      requiredReflectors: 6,
+      minFlux: 0.16, // 4-way split across R2, R4 & R5 shares sunlight across S1–S4
       strategicBattery: true,
-      driftCurrent: 34,
+      driftCurrent: 36,
       objectives: [
-        'Power all 3 receivers (<strong>R1&ndash;R5</strong>)',
-        '<strong>ZERO</strong> crushing zone breaches',
-        'Stay inside <strong>75%</strong> battery cap (&ge;25%)'
+        'Link all 6 mirrors (<strong>R1&ndash;R6</strong>)',
+        'Power all 4 receivers (<strong>S1&ndash;S4</strong>)',
+        '<strong>ZERO</strong> crushing zone breaches'
       ]
     }
   };
@@ -553,8 +659,59 @@
   }
 
   function createDefaultEntities(levelId) {
-    if (levelId === 5 || levelId === 6) {
-      // Level 5 & 6: "The Abyssal Labyrinth" / "The Catoptric Gauntlet"
+    if (levelId === 6) {
+      // Final Environment: 6 Reflectors (R2, R4 & R5 dichroic splitters) -> 4 Solar Receivers!
+      // Rig -> R1 -> R2 SPLIT -> (R3 -> S1) AND (R4 SPLIT -> (S2) AND (R5 SPLIT -> (S3) AND (R6 -> S4)))
+      const rigPos = { x: 170, y: 740 };
+      const r1Pos = { x: 360, y: 270 };
+      const r2Pos = { x: 700, y: 270 };
+      const r3Pos = { x: 700, y: 610 };
+      const r4Pos = { x: 1110, y: 270 };
+      const r5Pos = { x: 1455, y: 270 };
+      const r6Pos = { x: 1715, y: 270 };
+      const s1Pos = { x: 520, y: 845 };
+      const s2Pos = { x: 1110, y: 840 };
+      const s3Pos = { x: 1455, y: 835 };
+      const s4Pos = { x: 1715, y: 705 };
+
+      const aimToR1 = Math.atan2(r1Pos.y - (rigPos.y - 4), r1Pos.x - rigPos.x);
+      const idealR1 = G.idealMirrorAngle({ x: rigPos.x, y: rigPos.y - 4 }, r1Pos, r2Pos);
+      const idealR2 = G.idealMirrorAngle(r1Pos, r2Pos, r3Pos);
+      const idealR3 = G.idealMirrorAngle(r2Pos, r3Pos, s1Pos);
+      const idealR4 = G.idealMirrorAngle(r2Pos, r4Pos, s2Pos);
+      const idealR5 = G.idealMirrorAngle(r4Pos, r5Pos, s3Pos);
+      const idealR6 = G.idealMirrorAngle(r5Pos, r6Pos, s4Pos);
+
+      const receivers = [
+        { id: 'S1', label: 'BASIN S1', x: s1Pos.x, y: s1Pos.y, hitRadius: 34, charge: 0, receiving: false, completed: false, petalAngle: 0.0, glowPulse: 0, pedestalY: 930, wallMount: false, wallMountX: 0 },
+        { id: 'S2', label: 'BASIN S2', x: s2Pos.x, y: s2Pos.y, hitRadius: 34, charge: 0, receiving: false, completed: false, petalAngle: 0.8, glowPulse: 0, pedestalY: 932, wallMount: false, wallMountX: 0 },
+        { id: 'S3', label: 'BASIN S3', x: s3Pos.x, y: s3Pos.y, hitRadius: 34, charge: 0, receiving: false, completed: false, petalAngle: 1.6, glowPulse: 0, pedestalY: 930, wallMount: false, wallMountX: 0 },
+        { id: 'S4', label: 'CITADEL S4', x: s4Pos.x, y: s4Pos.y, hitRadius: 34, charge: 0, receiving: false, completed: false, petalAngle: 2.4, glowPulse: 0, pedestalY: 785, wallMount: false, wallMountX: 0 }
+      ];
+
+      return {
+        rig: { x: rigPos.x, y: rigPos.y, vx: 0, vy: 0, radius: 28, aimAngle: aimToR1, targetAimAngle: aimToR1, angVel: 0, tilt: 0, thrustDirX: 0, thrustDirY: 0, bobPhase: 0, propPhase: 0 },
+        reflectors: [
+          { id: 'R1', label: 'R1', x: r1Pos.x, y: r1Pos.y, targetX: r1Pos.x, targetY: r1Pos.y, vx: 0, vy: 0, angle: idealR1 - 0.07, targetAngle: idealR1 - 0.07, angVel: 0, halfLength: 56, handleDist: 72, splitter: false, hitGlow: 0, hitPoint: null, anchorX: 372, anchorY: 520, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R2', label: 'R2', x: r2Pos.x, y: r2Pos.y, targetX: r2Pos.x, targetY: r2Pos.y, vx: 0, vy: 0, angle: idealR2 + 0.11, targetAngle: idealR2 + 0.11, angVel: 0, halfLength: 58, handleDist: 74, splitter: true, hitGlow: 0, hitPoint: null, anchorX: 700, anchorY: 935, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R3', label: 'R3', x: r3Pos.x, y: r3Pos.y, targetX: r3Pos.x, targetY: r3Pos.y, vx: 0, vy: 0, angle: idealR3 - 0.12, targetAngle: idealR3 - 0.12, angVel: 0, halfLength: 56, handleDist: 72, splitter: false, hitGlow: 0, hitPoint: null, anchorX: 700, anchorY: 935, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R4', label: 'R4', x: r4Pos.x, y: r4Pos.y, targetX: r4Pos.x, targetY: r4Pos.y, vx: 0, vy: 0, angle: idealR4 + 0.11, targetAngle: idealR4 + 0.11, angVel: 0, halfLength: 58, handleDist: 74, splitter: true, hitGlow: 0, hitPoint: null, anchorX: 1110, anchorY: 932, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R5', label: 'R5', x: r5Pos.x, y: r5Pos.y, targetX: r5Pos.x, targetY: r5Pos.y, vx: 0, vy: 0, angle: idealR5 - 0.12, targetAngle: idealR5 - 0.12, angVel: 0, halfLength: 58, handleDist: 74, splitter: true, hitGlow: 0, hitPoint: null, anchorX: 1455, anchorY: 930, thrustDirX: 0, thrustDirY: 0 },
+          { id: 'R6', label: 'R6', x: r6Pos.x, y: r6Pos.y, targetX: r6Pos.x, targetY: r6Pos.y, vx: 0, vy: 0, angle: idealR6 + 0.14, targetAngle: idealR6 + 0.14, angVel: 0, halfLength: 56, handleDist: 72, splitter: false, hitGlow: 0, hitPoint: null, anchorX: 1715, anchorY: 780, thrustDirX: 0, thrustDirY: 0 }
+        ],
+        receiver: receivers[0],
+        receivers,
+        reflectorPads: [
+          { x: 372, y: 520, label: 'P1' },
+          { x: 905, y: 458, label: 'P2' },
+          { x: 1290, y: 468, label: 'P3' },
+          { x: 1332, y: 685, label: 'P4' }
+        ]
+      };
+    }
+
+    if (levelId === 5) {
+      // Level 5: "The Abyssal Labyrinth"
       // Rig -> R1 -> R2 SPLIT -> (R3 -> S1) AND (R4 SPLIT -> (S2) AND (R5 -> S3))
       const rigPos = { x: 175, y: 690 };
       const r1Pos = { x: 375, y: 260 };
@@ -996,12 +1153,13 @@
 
   function createDepthZones(levelId) {
     if (levelId === 6) {
-      // Combined Strategy Puzzle: 3 vertical fronts + 1 horizontal surge, tight warning windows
+      // Final Environment: 5 dangerous crushing depth gradients (3 vertical + 2 horizontal surges)
       return [
-        { id: 'DZ1', axis: 'x', x: 560, basePos: 560, sweepAmp: 128, sweepSpeed: 0.46, width: 136, phase: 0.0, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE I' },
-        { id: 'DZ2', axis: 'x', x: 965, basePos: 965, sweepAmp: 140, sweepSpeed: 0.50, width: 138, phase: 3.6, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE II' },
-        { id: 'DZ3', axis: 'x', x: 1355, basePos: 1355, sweepAmp: 128, sweepSpeed: 0.54, width: 136, phase: 7.2, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE III' },
-        { id: 'DZ4', axis: 'y', y: 470, basePos: 470, sweepAmp: 65, sweepSpeed: 0.36, width: 96, phase: 1.8, cycleDur: 12.6, warnStart: 4.2, activeStart: 6.8, recedeStart: 10.8, drainRate: 32, state: 'clear', intensity: 0, countdown: 0, label: 'CRUSHING SURGE' }
+        { id: 'DZ1', axis: 'x', x: 520, basePos: 520, sweepAmp: 120, sweepSpeed: 0.44, width: 134, phase: 0.0, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE I' },
+        { id: 'DZ2', axis: 'x', x: 920, basePos: 920, sweepAmp: 138, sweepSpeed: 0.48, width: 138, phase: 3.6, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE II' },
+        { id: 'DZ3', axis: 'x', x: 1315, basePos: 1315, sweepAmp: 125, sweepSpeed: 0.52, width: 136, phase: 7.2, cycleDur: 10.8, warnStart: 3.0, activeStart: 5.5, recedeStart: 9.2, drainRate: 36, state: 'clear', intensity: 0, countdown: 0, label: 'PRESSURE GATE III' },
+        { id: 'DZ4', axis: 'y', y: 420, basePos: 420, sweepAmp: 58, sweepSpeed: 0.36, width: 94, phase: 1.8, cycleDur: 12.6, warnStart: 4.2, activeStart: 6.8, recedeStart: 10.8, drainRate: 32, state: 'clear', intensity: 0, countdown: 0, label: 'UPPER SURGE' },
+        { id: 'DZ5', axis: 'y', y: 740, basePos: 740, sweepAmp: 52, sweepSpeed: 0.38, width: 96, phase: 6.2, cycleDur: 12.6, warnStart: 4.2, activeStart: 6.8, recedeStart: 10.8, drainRate: 32, state: 'clear', intensity: 0, countdown: 0, label: 'ABYSSAL SURGE' }
       ];
     }
     if (levelId === 5) {
@@ -1184,10 +1342,10 @@
   function createMovingObstacles(levelId) {
     if (levelId === 6) {
       return [
-        { id: 'OB1', label: 'SHUTTER A', x: 546, y: 315, baseX: 546, baseY: 315, w: 26, h: 90, ampX: 0, ampY: 118, speed: 0.66, phase: 0.0, blocking: false },
-        { id: 'OB2', label: 'SHUTTER B', x: 948, y: 315, baseX: 948, baseY: 315, w: 26, h: 90, ampX: 0, ampY: 118, speed: 0.72, phase: 2.1, blocking: false },
-        { id: 'OB3', label: 'SHUTTER C', x: 1325, y: 310, baseX: 1325, baseY: 310, w: 26, h: 88, ampX: 0, ampY: 110, speed: 0.76, phase: 4.2, blocking: false },
-        { id: 'OB4', label: 'SWEEP BAFFLE', x: 945, y: 660, baseX: 945, baseY: 660, w: 88, h: 24, ampX: 250, ampY: 0, speed: 0.44, phase: 1.5, blocking: false }
+        { id: 'OB1', label: 'SHUTTER A', x: 520, y: 315, baseX: 520, baseY: 315, w: 26, h: 90, ampX: 0, ampY: 118, speed: 0.64, phase: 0.0, blocking: false },
+        { id: 'OB2', label: 'SHUTTER B', x: 905, y: 315, baseX: 905, baseY: 315, w: 26, h: 90, ampX: 0, ampY: 118, speed: 0.70, phase: 2.0, blocking: false },
+        { id: 'OB3', label: 'SHUTTER C', x: 1290, y: 315, baseX: 1290, baseY: 315, w: 26, h: 88, ampX: 0, ampY: 114, speed: 0.74, phase: 4.0, blocking: false },
+        { id: 'OB4', label: 'SWEEP BAFFLE', x: 1280, y: 690, baseX: 1280, baseY: 690, w: 88, h: 24, ampX: 255, ampY: 0, speed: 0.44, phase: 1.5, blocking: false }
       ];
     }
     if (levelId === 5) {
@@ -1515,12 +1673,22 @@
     const r3 = state.reflectors[2];
     const r4 = state.reflectors[3];
     const r5 = state.reflectors[4];
+    const r6 = state.reflectors[5];
     const rec1 = state.receivers[0];
     const rec2 = state.receivers[1];
     const rec3 = state.receivers[2];
+    const rec4 = state.receivers[3];
     const emitter = G.getEmitterOrigin(state.rig);
 
-    if (state.levelId >= 5 && r4 && r5 && rec3) {
+    if (state.levelId === 6 && r4 && r5 && r6 && rec4) {
+      r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
+      r2.targetAngle = G.idealMirrorAngle(r1, r2, r3);
+      r3.targetAngle = G.idealMirrorAngle(r2, r3, rec1);
+      r4.targetAngle = G.idealMirrorAngle(r2, r4, rec2);
+      r5.targetAngle = G.idealMirrorAngle(r4, r5, rec3);
+      r6.targetAngle = G.idealMirrorAngle(r5, r6, rec4);
+      r1.angVel = r2.angVel = r3.angVel = r4.angVel = r5.angVel = r6.angVel = 0;
+    } else if (state.levelId >= 5 && r4 && r5 && rec3) {
       r1.targetAngle = G.idealMirrorAngle(emitter, r1, r2);
       r2.targetAngle = G.idealMirrorAngle(r1, r2, r3);
       r3.targetAngle = G.idealMirrorAngle(r2, r3, rec1);

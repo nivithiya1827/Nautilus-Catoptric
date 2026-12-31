@@ -201,10 +201,10 @@
     const receiverHits = {};
     let totalDistance = 0;
     let bounceCount = 0;
-    let maxSegments = 24;
+    let maxSegments = 32;
     let blockedByObstacle = false;
 
-    const WATER_ABSORPTION = 0.00032; // Slightly gentler for expanded 1600×900 trench
+    const WATER_ABSORPTION = 0.00028; // Balanced for expansive 1920×1080 final trench
     const DIVERGENCE_RATE = 0.013;
 
     // Queue supports branching beams when a ray strikes a dichroic beam-splitter reflector
