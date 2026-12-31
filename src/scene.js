@@ -624,8 +624,8 @@
       strategicBattery: true,
       driftCurrent: 36,
       objectives: [
-        'Link all 6 mirrors (<strong>R1&ndash;R6</strong>)',
-        'Power all 4 receivers (<strong>S1&ndash;S4</strong>)',
+        'Power all 4 receivers (<strong>S1&ndash;S4</strong>) together',
+        'Unlock the <strong>Final Energy Core</strong>',
         '<strong>ZERO</strong> crushing zone breaches'
       ]
     }
@@ -638,6 +638,7 @@
     { id: 'hadal_trinity', icon: '\u2726', title: 'Hadal Trinity', desc: 'Activate all 3 Solar Receivers in Level 4' },
     { id: 'labyrinth_legend', icon: '\uD83D\uDC51', title: 'Labyrinth Legend', desc: 'Conquer Level 5 with 5 reflectors & 3 receivers' },
     { id: 'gauntlet_sovereign', icon: '\uD83D\uDEE1', title: 'Gauntlet Sovereign', desc: 'Clear Level 6 with zero crushing-zone breaches' },
+    { id: 'citadel_core_master', icon: '\u2734', title: 'Citadel Core Master', desc: 'Unlock and charge the Final Energy Core in Level 6' },
     { id: 'energy_saver', icon: '\u26A1', title: 'Energy Saver', desc: 'Finish any level with \u2265 75% battery reserve' },
     { id: 'speed_diver', icon: '\u23F1', title: 'Speed Diver', desc: 'Finish any level under par time' }
   ];
@@ -1614,6 +1615,9 @@
       movingObstacles: createMovingObstacles(activeLevel),
       depthHazardActive: false,
       depthHazardState: 'clear', // 'clear' | 'warn' | 'crushing'
+      energyCore: activeLevel === 6
+        ? { active: true, x: 1110, y: 585, radius: 52, unlocked: false, charge: 0, angle: 0, completed: false }
+        : { active: false, x: 1110, y: 585, radius: 52, unlocked: false, charge: 0, angle: 0, completed: false },
       puzzle: makePuzzleState(activeLevel)
     };
   }
@@ -1639,6 +1643,9 @@
     state.movingObstacles = createMovingObstacles(nextId);
     state.depthHazardActive = false;
     state.depthHazardState = 'clear';
+    state.energyCore = nextId === 6
+      ? { active: true, x: 1110, y: 585, radius: 52, unlocked: false, charge: 0, angle: 0, completed: false }
+      : { active: false, x: 1110, y: 585, radius: 52, unlocked: false, charge: 0, angle: 0, completed: false };
     state.vents = nextId >= 3
       ? [
           { x: 675, y: 660, radius: 14, phase: 0.5 },

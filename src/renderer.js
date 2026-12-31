@@ -1889,6 +1889,140 @@
     ctx.restore();
   }
 
+  function drawFinalEnergyCore(ctx, state) {
+    const core = state.energyCore;
+    if (!core || !core.active) return;
+    const t = state.time;
+    const unlocked = core.unlocked || core.completed;
+    const charge = core.charge || 0;
+    const receivers = state.receivers && state.receivers.length ? state.receivers : [];
+
+    ctx.save();
+
+    // Converging power conduits from all 4 Solar Receivers directly into the Final Energy Core!
+    for (let i = 0; i < receivers.length; i++) {
+      const rc = receivers[i];
+      const lit = rc.receiving || rc.completed;
+      ctx.save();
+      if (lit && unlocked) {
+        ctx.globalCompositeOperation = 'screen';
+        ctx.strokeStyle = 'rgba(46, 242, 194, ' + (0.45 + 0.35 * Math.sin(t * 7 + i)).toFixed(3) + ')';
+        ctx.lineWidth = 4.2;
+        ctx.shadowColor = '#2ef2c2';
+        ctx.shadowBlur = 16;
+      } else if (lit) {
+        ctx.strokeStyle = 'rgba(255, 224, 132, 0.42)';
+        ctx.lineWidth = 2.4;
+      } else {
+        ctx.strokeStyle = 'rgba(130, 168, 188, 0.16)';
+        ctx.lineWidth = 1.6;
+      }
+      ctx.setLineDash(lit ? [10, 8] : [6, 10]);
+      ctx.lineDashOffset = lit ? -t * (unlocked ? 64 : 26) : 0;
+      ctx.beginPath();
+      ctx.moveTo(rc.x, rc.y);
+      ctx.lineTo(core.x, core.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    ctx.translate(core.x, core.y);
+
+    // Broad atmospheric energy core halo
+    const auraR = unlocked ? 115 + charge * 85 + Math.sin(t * 5) * 10 : 84;
+    const aura = ctx.createRadialGradient(0, 0, 14, 0, 0, auraR);
+    if (unlocked) {
+      aura.addColorStop(0, 'rgba(170, 255, 240, ' + (0.38 + charge * 0.36).toFixed(3) + ')');
+      aura.addColorStop(0.5, 'rgba(46, 242, 194, ' + (0.20 + charge * 0.22).toFixed(3) + ')');
+      aura.addColorStop(1, 'rgba(16, 80, 96, 0)');
+    } else {
+      aura.addColorStop(0, 'rgba(242, 199, 119, 0.18)');
+      aura.addColorStop(1, 'rgba(10, 28, 46, 0)');
+    }
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer counter-rotating brass containment rings
+    ctx.save();
+    ctx.rotate(core.angle);
+    ctx.strokeStyle = unlocked ? '#7cfce0' : 'rgba(242, 199, 119, 0.62)';
+    ctx.lineWidth = 3.2;
+    ctx.setLineDash(unlocked ? [24, 10] : [14, 12]);
+    ctx.beginPath();
+    ctx.arc(0, 0, core.radius + 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(-core.angle * 1.4);
+    ctx.strokeStyle = unlocked ? '#ffe28a' : 'rgba(180, 132, 62, 0.55)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, core.radius - 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    ctx.setLineDash([]);
+
+    // Core charge progress arc
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, core.radius + 20, 0, Math.PI * 2);
+    ctx.stroke();
+    if (charge > 0.005) {
+      ctx.strokeStyle = charge >= 0.99 ? '#2ef2c2' : '#ffe28a';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = charge >= 0.99 ? '#2ef2c2' : '#ffe28a';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(0, 0, core.radius + 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // Inner prism reactor sphere
+    const sphereGrad = ctx.createRadialGradient(-10, -10, 4, 0, 0, 38);
+    if (unlocked) {
+      sphereGrad.addColorStop(0, '#ffffff');
+      sphereGrad.addColorStop(0.32, '#9effee');
+      sphereGrad.addColorStop(0.72, '#1ea8a8');
+      sphereGrad.addColorStop(1, '#083a4c');
+    } else {
+      sphereGrad.addColorStop(0, '#8ba8b8');
+      sphereGrad.addColorStop(0.42, '#284052');
+      sphereGrad.addColorStop(1, '#0b1824');
+    }
+    ctx.fillStyle = sphereGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = unlocked ? '#ffe6a2' : '#a87c3a';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Sealed/Unlocked status text
+    const hitCount = state.beam ? (state.beam.receiversHitCount || 0) : 0;
+    ctx.font = '700 10px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = unlocked ? '#a6ffea' : '#ffd888';
+    ctx.fillText(
+      core.completed
+        ? 'CORE IGNITED'
+        : unlocked
+          ? 'CORE ' + Math.round(charge * 100) + '%'
+          : 'SEALED (' + hitCount + '/4)',
+      0,
+      core.radius + 38
+    );
+
+    ctx.restore();
+  }
+
   function drawVignette(ctx, viewW, viewH) {
     const cx = viewW * 0.5;
     const cy = viewH * 0.5;
@@ -1950,7 +2084,8 @@
     // 9. Exact ray-traced volumetric solar beam & split branches
     drawSolarBeams(ctx, state);
 
-    // 10. Multi-target receiver sync arcs + all Solar Receiver pedestals
+    // 10. Final Energy Core (Level 6 climax), multi-target sync arcs & receivers
+    drawFinalEnergyCore(ctx, state);
     const receivers = state.receivers && state.receivers.length ? state.receivers : [state.receiver];
     if (receivers.length >= 2) {
       const litRecs = receivers.filter(function (rc) { return rc.receiving || rc.completed; });

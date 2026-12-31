@@ -1478,7 +1478,31 @@
       );
     }
 
-    if (validPuzzleHit && hasEnoughBattery && !pz.zoneBreached && avgCharge >= 0.995 && !pz.solved) {
+    const core = state.energyCore;
+    let coreReadyToFinish = true;
+    if (core && core.active) {
+      const wasUnlocked = core.unlocked;
+      core.unlocked = validPuzzleHit;
+      core.angle += dt * (core.completed ? 1.8 : core.unlocked ? 2.4 : 0.35);
+
+      if (core.unlocked && !wasUnlocked && !pz.solved) {
+        audio.playMirrorLock(4);
+        state.sonarPulses.push({ x: core.x, y: core.y, r: 28, maxR: 680, alpha: 0.9 });
+      }
+
+      if (core.unlocked && !pz.zoneBreached && hasEnoughBattery && !pz.solved) {
+        core.charge = G.clamp(core.charge + 0.48 * dt, 0, 1);
+      } else if (!pz.solved) {
+        core.charge = G.clamp(core.charge - 0.16 * dt, 0, 1);
+      }
+      coreReadyToFinish = core.charge >= 0.995;
+      if (pz.solved) {
+        core.completed = true;
+        core.charge = 1;
+      }
+    }
+
+    if (validPuzzleHit && hasEnoughBattery && !pz.zoneBreached && avgCharge >= 0.995 && coreReadyToFinish && !pz.solved) {
       for (let i = 0; i < receivers.length; i++) {
         receivers[i].charge = 1;
         receivers[i].completed = true;
@@ -1538,6 +1562,7 @@
       if (state.levelId === 4) grantAch('hadal_trinity');
       if (state.levelId === 5) grantAch('labyrinth_legend');
       if (state.levelId === 6 && !pz.zoneBreached) grantAch('gauntlet_sovereign');
+      if (state.levelId === 6 && state.energyCore && state.energyCore.active) grantAch('citadel_core_master');
       if (reservePct >= 75) grantAch('energy_saver');
       if (pz.solveTime <= def.parTime) grantAch('speed_diver');
       pz.newlyEarnedAchievements = newlyEarned;
@@ -2010,7 +2035,7 @@
       const hitS3 = Boolean(beam && beam.receiverHits && beam.receiverHits.S3);
       const hitS4 = Boolean(beam && beam.receiverHits && beam.receiverHits.S4);
       if (objR1) objR1.classList.toggle('done', (beam && beam.reflectorsHit.size >= 6) || pz.solved);
-      if (objR2) objR2.classList.toggle('done', (hitS1 && hitS2 && hitS3 && hitS4) || pz.solved);
+      if (objR2) objR2.classList.toggle('done', (state.energyCore && (state.energyCore.unlocked || state.energyCore.completed)) || pz.solved);
       if (objRec) objRec.classList.toggle('done', (!pz.zoneBreached && pz.solved));
     } else if (state.levelId === 5) {
       const hitS1 = Boolean(beam && beam.receiverHits && beam.receiverHits.S1);
@@ -2055,7 +2080,7 @@
         if (pcSubtitle) {
           pcSubtitle.textContent =
             state.levelId === 6
-              ? 'Citadel restored! All 6 reflectors and 4 solar receivers ignited cleanly!'
+              ? 'All 4 solar receivers synchronized and the Final Energy Core ignited!'
               : state.levelId === 5
                 ? 'All 5 reflectors and 3 abyssal receivers conquered!'
                 : state.levelId === 4
@@ -2194,9 +2219,11 @@
       const totRec = (state.receivers && state.receivers.length) || 1;
       const coordC = beam.coordinatedCount !== undefined ? beam.coordinatedCount : beam.reflectorsHit.size;
       statusText.textContent =
-        totRec >= 2
-          ? 'SYNC ' + beam.receiversHitCount + '/' + totRec + ' · CHAIN ' + coordC + '/' + reqR + ' · ' + fluxPct + '% FLUX'
-          : 'CHARGING SOLAR RECEIVER · ' + fluxPct + '% FLUX';
+        state.energyCore && state.energyCore.active && state.energyCore.unlocked
+          ? 'ENERGY CORE UNLOCKED · CHARGING ' + Math.round(state.energyCore.charge * 100) + '%'
+          : totRec >= 2
+            ? 'SYNC ' + beam.receiversHitCount + '/' + totRec + ' · CHAIN ' + coordC + '/' + reqR + ' · ' + fluxPct + '% FLUX'
+            : 'CHARGING SOLAR RECEIVER · ' + fluxPct + '% FLUX';
       if (completeBackdrop) completeBackdrop.classList.remove('visible');
       if (puzzleCompleteCard) puzzleCompleteCard.classList.remove('visible');
       if (celebrationVignette) celebrationVignette.classList.remove('visible');
